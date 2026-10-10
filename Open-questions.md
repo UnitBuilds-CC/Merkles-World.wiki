@@ -1,0 +1,130 @@
+# Open questions
+
+Authoritative version:
+[`docs/13-risks-open-questions.md`](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/13-risks-open-questions.md)
+— the project's **control document**. Read it before writing code that touches a subsystem.
+
+Three registers: **SPEC** = an internal contradiction in the design that must be resolved before
+code · **OQ** = a missing decision or an unproven claim · **Claims** = quantitative assertions
+inherited from the source conversation that nobody has measured.
+
+Status vocabulary: `open` · `proposal` (written, needs sign-off) · `locked` (an ADR exists) ·
+`spike-required` (an experiment decides it).
+
+**The rule:** if your subsystem has a row in `open` state, write the decision, don't write the code.
+
+## SPEC — contradictions found in the design
+
+These are genuine conflicts inside the source material. Each one silently breaks a pillar if code
+is written against the wrong reading.
+
+| ID | Conflict | Resolution | Status |
+|----|----------|------------|--------|
+| SPEC-01 | `LocalOffset` is "12-bit uint (0..4095)" in prose but `u16` in the Rust | keep `u16` field type, 12-bit valid range; masked, never clamped | proposal |
+| SPEC-02 | The sketch lets the GPU compute block state, but WGSL `f32` transcendentals differ per adapter → every GPU reports desync | **ADR-017**: simulation computed in deterministic Rust/WASM; the GPU projects, never decides | **locked** |
+| SPEC-03 | A bitpacked `u64` holding X/Y/Z (12 bits each) + material ID cannot also hold an `i64` global position | region-slot indirection `\|16 region slot\|16 intra-slab\|32 value\|`; the region key itself never packs | proposal |
+| SPEC-04 | "cryptographic hash (like SHA-256)" vs "spatial hash / Morton" vs "Perlin/Simplex" for spatial continuity | two hashing roles: BLAKE3 for identity/roots, integer hash + spline interpolation for terrain | proposal |
+| SPEC-05 | `S_{t+1} = f(S_t)` (iterative CA) vs "fast-forwarding takes milliseconds / `O(log Δt)`" | per-field clocks: every rule declares `iterative {cap}`, `closed_form` or `integral`; iterative rules are never claimed exact beyond the cap | proposal |
+| SPEC-06 | Slab identity: volume? column? plane? A 4096³ slab is 2²⁴ voxels | canonical `(RegionKey, axis, plane_index)` — a 4096²×64 **plane** slab, 3 orientations | proposal |
+| SPEC-07 | Circuit cache invalidation: whole component or dirty subgraph? | undefined in the source; must be measured on real builds | **open** |
+| SPEC-08 | "The player sleeps" as the commit boundary is single-player; multiplayer has no single sleeper | one global epoch on quorum-or-timer (ADR-027); compaction stays a policy callback (ADR-004) | proposal |
+
+## OQ — the questions that gate implementation
+
+### Highest leverage
+
+- **OQ-01 — Can distant causality actually propagate?** Dam in region A dries region B within one
+  epoch, without loading region B. The project's central unknown; the ledger's entire value
+  proposition depends on it. Decided by **spike S7 (gate G1)**.
+- **OQ-02 — How do stateful/sequential circuits work** (latches, counters, feedback) in an acyclic
+  `f(inputs, t)` solver? Circuits are unimplementable without this, and automation is a core pillar.
+- **OQ-03 — What does the server store and validate** if it holds no voxel arrays? Defines hosting
+  cost, the "zero heavy lifting" claim, and the cheat model.
+- **OQ-04 — What do you actually *do* in the game?** The design is an engine; no gameplay loop exists.
+- **OQ-10 — Lighting model.** Shadows, GI/AO, sky, day-night: the source conversation never covered
+  it, and nothing can be authored until shading is defined.
+
+### Architecture & simulation
+
+OQ-01, OQ-02, OQ-03, OQ-08 (event tag semantics: one-shot, latch, or accumulating scalar?),
+OQ-09 (which CA rules admit jump evaluation), OQ-13 (does a 10,000-edit-per-epoch player break the
+"near-zero storage" claim?), OQ-15 (does anything need sub-voxel precision?), OQ-29 (are the
+cheapness claims verified or asymptotic hand-waving?), OQ-42 (what is Δt *in* per field — ticks,
+seconds, or days?).
+
+### Rendering & feel
+
+OQ-10, OQ-12 (transparency, water, volumetrics under raymarching), OQ-26 (`wgpu` vs a thinner
+custom layer), OQ-27 (noise evaluated at runtime or precomputed), OQ-28 (does laziness freeze an
+unwatched clock's displayed state?), OQ-39 (minimum-spec performance budget — no target means no
+definition of done), OQ-40 (audio engine/DSP and voice management ownership).
+
+### State, storage & determinism
+
+OQ-17 (several mods mutating the same field in one epoch), OQ-22 (circuit recompile cost mid-edit),
+OQ-23 (event log only, or materialized region fields too?), OQ-24 (compaction cadence beyond sleep),
+OQ-30 (FlatBuffer schema versioning and migration — old worlds must load in new engines),
+OQ-37 (names, license, repo layout for two products), OQ-38 (target platforms: browser makes
+WASM+WGSL a hard requirement; console contradicts the mod story).
+
+### Multiplayer & trust
+
+OQ-11 (mod signing and distribution — without it the sandbox promise is decorative),
+OQ-14 (anti-cheat: is client authority over local deltas exploitable?), OQ-18 (latency and
+concurrency targets), OQ-31 (exploit economics: mods spawning unbounded entities to force expensive
+field evaluation), OQ-34 (WASM permissions and quotas — a mod enumerating world state is a
+memory-exhaustion vector), OQ-35 (concurrent edits to the same circuit input or entity field),
+OQ-36 (watch-lists: who may register interest in another region's field, and at what memory cost).
+
+### Modding & content
+
+OQ-04, OQ-05 (UI/HUD, input mapping, accessibility — specified nowhere), OQ-06 (vertical-slice
+scope, and whether the SDF look reads as charming or as a blobby demo scene), OQ-07 (save/on-disk
+layout, corruption, multi-world — where engines die in production), OQ-16 (physics cost for many
+entities, LOD physics), OQ-19 (how players *learn* circuits that don't behave like redstone),
+OQ-20 (per-module limits and fuel metering), OQ-21 (prompt-to-mod moderation and model choice),
+OQ-25 (audio tracing cost per voice), OQ-32 (mod unload semantics and state cleanup),
+OQ-33 (mod version migration windows).
+
+### Process & tooling
+
+OQ-41 (the agent harness itself: orchestration tool, worktree strategy, a CI runner that can do
+headless WebGPU, how prompts and contexts are versioned with the code),
+OQ-43 (public-release hygiene: this repo is already public, but there are no final names and no
+chosen license — an unlicensed public repo means no one may legally use it).
+
+## Claims inherited from the source, unmeasured
+
+The conversation states performance facts with confidence. They are **hypotheses**, each attached to
+the gate that will confirm or kill it.
+
+| Claim | Confirmed by |
+|-------|--------------|
+| Naively evaluating 500 entities "instantly drops your framerate to single digits"; BVH gives an `O(log N)` skip | R1 / S1 |
+| "60 FPS with 500 culled entities in scene" — **our combined target**; the source never states the pair | R1, S1 |
+| `O(1)` or `O(log Δt)` time-jump for background automata via closed forms / matrix exponentiation | S7, SM2 |
+| "`O(1)` instant evaluation" of a noise function at any tick | C-gates + S1 |
+| "sub-millisecond batch pass" for Merkle compaction over slabs | P1.3 |
+| "GPUs can render millions of voxels per second" with zero disk reads | R1 |
+| A voxel edit is a pointer-offset store that "takes nanoseconds" | P1.2 (our number, not theirs) |
+| "Zero runtime memory fragmentation, zero GC pauses, absolute zero-copy execution" | P1.2, R2 |
+| "Near-zero storage for unmodified chunks" | OQ-13, OQ-23 |
+| World size "limited only by disk/hash storage, not RAM or CPU tick speeds" | OQ-23 |
+| WASM runs at "~80–90% the speed of native C/Rust" | S5 |
+| A 10-agent swarm "speeds up writing code by 10x–20x" | not measurable — treat as rhetoric |
+| An agent writes a 400-line SDF entity file "in minutes" vs 3 weeks for an artist | Phase 2 content throughput |
+| A from-scratch raymarcher/allocator/compute pipeline costs "2–3 months of pure low-level debugging" | ADR-026, S1 |
+
+Until a gate measures one of these, it is a quoted opinion from an AI conversation, not data — and
+several (single-digit framerates, sub-millisecond compaction) are exactly the kind of claim that
+dies on first contact with a GPU.
+
+## How to use the register
+
+- **Before coding:** find your subsystem's rows. `open` → write the decision, not the code.
+- **After deciding:** move the row to `locked`, add or amend the ADR, update the subsystem doc — all
+  in the same commit.
+- **New questions:** append with the next free `OQ-NN`. Never renumber or reuse an ID; IDs are cited
+  across every doc and in commit messages.
+- **Weekly review** picks the three highest-leverage `open` rows and assigns owners. S7 (OQ-01) and
+  OQ-02 stay on the list until closed.

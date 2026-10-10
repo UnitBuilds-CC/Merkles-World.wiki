@@ -1,1 +1,73 @@
-Welcome to the Merkles-World wiki!
+# Merkles World
+
+A voxel sandbox engine where the world is a **deterministic function of position and epoch**
+rather than a database of blocks, player edits are **sparse delta masks** compacted into a
+**Merkle ledger**, and every asset is **code, not art** — SDF shaders and procedural materials
+written by LLM agents or modders, never modelled or textured.
+
+**No 3D modelling. No textures. No mesh pipeline. No per-tick chunk simulation.**
+
+> **Status: specification only.** The architecture is fully written down and internally
+> consistent; not a line of engine code exists yet. Eight internal contradictions (seven still
+> open) and 43 open questions are tracked as the gate to implementation — see
+> [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
+
+## The two-phase plan
+
+| Phase | Name | Knows about | Ships |
+|-------|------|-------------|-------|
+| **1** | Voxel-Ledger Engine | Nothing game-specific: state, hashing, slabs, SDF rendering, WASM host, graph compiler | A runtime that renders a procedural scene, edits it, and commits the edit into a new epoch root |
+| **1.5** | Multiplayer | Intent streams, rollback, epoch verification | Co-op over the same deterministic state |
+| **2** | Project Genesis | Pigs, biomes, crafting, hunger, weather | The game — built as **Mod #1** on the public API |
+
+## The idea in six lines
+
+1. **Simulation is cheap; rendered simulation is expensive.** Separate them and the world can be
+   deep *and* fast.
+2. Unobserved land is an equation, not a saved chunk: `BlockState = f(Position, Epoch) ⊕ PlayerDelta`.
+3. **Causality is an observation.** A river that dried at tick 50 and is first seen at tick 100 is
+   simply dry at 100 — the intermediate steps never run.
+4. Player edits live in a slab-backed **delta mask**, compacted into a new **Merkle epoch** when
+   the player sleeps (an LSM-tree in disguise).
+5. A 32-byte epoch root proves two clients see the identical world.
+6. Assets, logic and mods are all text → compiled to zero-copy binaries and sandboxed WASM, so
+   the mod API is the engine API.
+
+## Wiki pages
+
+| Page | Contents |
+|------|----------|
+| [Vision & pillars](Vision-&-pillars) | Why the project exists; what was learned from Minecraft's rise |
+| [Architecture](Architecture) | Layer map, data lifecycle, core equations, invariants |
+| [Roadmap & status](Roadmap-and-status) | Phases, spikes, blocking artifacts, gate list, honest timeline position |
+| [Decision log](Decision-log) | 28 ADRs, one line each |
+| [Open questions](Open-questions) | SPEC conflicts + the OQ register + unmeasured claims |
+| [Glossary](Glossary) | Terms, symbols, abbreviations |
+
+## Where the real documentation lives
+
+These wiki pages are a **condensed mirror**. The authoritative, versioned spec is in the
+repository under [`docs/`](https://github.com/UnitBuilds-CC/Merkles-World/tree/main/docs):
+
+| Doc | Subject |
+|-----|---------|
+| [00](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/00-vision.md) · [01](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/01-architecture.md) | vision, architecture overview |
+| [02](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/02-coordinate-system.md) · [03](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/03-state-ledger.md) · [04](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/04-rendering.md) | coordinates, state/ledger/slabs, rendering |
+| [05](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/05-simulation-causality.md) · [06](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/06-circuits.md) · [07](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/07-physics-audio-animation.md) | simulation, circuits, physics/audio/animation |
+| [08](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/08-wasm-modding.md) · [09](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/09-asset-pipeline.md) · [10](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/10-multiplayer.md) | modding, assets, multiplayer |
+| [11](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/11-roadmap.md) · [12](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/12-agent-operations.md) | roadmap, agent swarm operations |
+| [13](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/13-risks-open-questions.md) · [14](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/14-glossary.md) · [ADRs](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/decisions.md) | risks & open questions, glossary, decision log |
+
+Working rules for contributors (human or agent):
+[`AGENTS.md`](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/AGENTS.md).
+
+## Contributing
+
+- This is a **build-in-public** project: commits are clean and conventional, and documentation is
+  updated in the same commit as the change it describes. When a repo doc changes materially, this
+  wiki is updated to match.
+- Before proposing code for a subsystem, check whether its `SPEC-`/`OQ-` rows are still open in
+  [docs/13](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/13-risks-open-questions.md).
+  Open means "write the decision first, not the code".
+- No mesh, texture or image assets — ever. That constraint is the project's identity, not a
+  limitation to be eased later.
