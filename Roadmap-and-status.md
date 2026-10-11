@@ -7,10 +7,10 @@ Authoritative version: [`docs/11-roadmap.md`](https://github.com/UnitBuilds-CC/M
 | Gate | State |
 |------|-------|
 | Architecture specified | **done** — design level only |
-| Engine code | **first code landed** (Phase 0) — `contracts/` + `crates/coords`, no engine runtime yet |
+| Engine code | **Phase 0 code, plus the first behaviour** — `contracts/`, `crates/coords`, and `crates/ledger` (the A-10 hasher). Still no engine runtime: that is Phase 1 |
 | SPEC conflicts (doc 13) | 9 registered — 4 locked (SPEC-02 → ADR-017; SPEC-01, SPEC-03, SPEC-09 → ADR-029, 2026-10-11), 4 proposals, 1 open (SPEC-07) |
-| Open questions | 48 tracked (licensing half of OQ-43 decided 2026-10-11: MIT OR Apache-2.0; OQ-45/46 raised by drafting A-03/A-08; OQ-47/48 by the two sign-offs below) |
-| Blocking artifacts A-01…A-09 | A-01 `contracts/coords.rs` **frozen 2026-10-11**; **A-03 `contracts/delta.rs` and A-08 `contracts/tx.rs` drafted 2026-10-11, both DRAFT**; A-09 `contracts/errors.rs` drafted under a DRAFT header; A-02/A-04/A-05/A-06/A-07 unwritten |
+| Open questions | 48 tracked (licensing half of OQ-43 decided 2026-10-11: MIT OR Apache-2.0; OQ-45/46 raised by drafting A-03/A-08; OQ-47/48 by the two sign-offs below). **OQ-44 went live 2026-10-12** when the BLAKE3 pass landed: its bytes-in/digest-out entry point has no type refusing an `f32` |
+| Blocking artifacts A-01…A-10 | A-01 `contracts/coords.rs` **frozen 2026-10-11**; **A-10 `contracts/tree.rs` frozen 2026-10-12** on [ADR-030](Decision-log) and published vectors; **A-03 `contracts/delta.rs` and A-08 `contracts/tx.rs` drafted 2026-10-11, both DRAFT**; A-09 `contracts/errors.rs` drafted under a DRAFT header; A-02/A-04/A-05/A-06/A-07 unwritten |
 | Digest + GPU substrate | **ADR-028 (BLAKE3-256) and ADR-026 (`wgpu`) signed off 2026-10-11** — the two proposed ADRs that gated any engine code; they are the workspace's first external dependencies |
 | Research spikes S1–S10 | not run |
 | Validation gates | C1–C4 run in CI (x86-64 Linux / x86-64 Windows / ARM64 macOS + a wasm32 compile) |
@@ -43,6 +43,7 @@ the open questions get answered, so they are the only thing writable while quest
 | A-07 | SDF node grammar schema (`.fbs` + interpreter signature) | ADR-012 |
 | A-08 | `ActionTx` wire layout | **drafted 2026-10-11** as `contracts/tx.rs` (DRAFT) — doc 10's envelope, split as [ADR-015](Decision-log) splits its wire-delta row: `Target` is the address, `TxPayload` the value, and a slab mutation's address+value *is* an A-03 record. Freeze waits on **OQ-46** (what the ids are, how wide, which scheme signs) and on **OQ-30**/**OQ-23** for the serialized byte format |
 | A-09 | error taxonomy + determinism violation codes | doc 12 |
+| A-10 | Merkle tree shape — node kinds, arity, child order, empty rules, canonical byte order, epoch-root composition | **drafted 2026-10-11** as `contracts/tree.rs` on [ADR-030](Decision-log), the half [ADR-028](Decision-log) left open, **executed 2026-10-12** by `crates/ledger`, and **frozen 2026-10-12**. Writing the hasher settled two halves the ADR had left as prose: which `EpochHeader` fields the epoch root hashes (`epoch_index`, `record_count` — the other two roots enter once, from the header), and the false claim that lexicographic sort is the octree's walk order (it is Z-order; the root is position-keyed, so neither order moves it) |
 
 ## Spikes (throwaway, timeboxed)
 
@@ -89,25 +90,30 @@ model.
   game is Mod #1. Vertical slice (one biome, one mob, one tool, one craft, one weather effect) →
   content expansion → ecosystem & events → low-end/browser optimization and prompt-to-mod packaging.
 
-### Phase 0 status — 2026-10-11
+### Phase 0 status — 2026-10-12
 
-Measured locally (x86-64 Windows) and on CI runs `38124937828`, `38150859744` and `38159161144`
-(x86-64 Linux, x86-64 Windows, ARM64 macOS), all at `rustc 1.92.0`. Six jobs green on each: three
-gate jobs, the `wasm32-unknown-unknown` build, `cargo-deny`, docs integrity. `38150859744` is the run
-that covers the ADR-029 sign-off, A-01's freeze and the licence; `38159161144` is the current `main`,
-with A-03 and A-08 in the tree.
+Measured locally (x86-64 Windows) and on CI runs `38124937828`, `38150859744`, `38159161144`,
+`38179998839` and `38181630859` (x86-64 Linux, x86-64 Windows, ARM64 macOS), all at `rustc 1.92.0`.
+Six jobs green on each: three gate jobs, the `wasm32-unknown-unknown` build, `cargo-deny`, docs
+integrity. `38150859744` covers the ADR-029 sign-off, A-01's freeze and the licence; `38159161144` has
+A-03 and A-08; `38179998839` has A-10's contract; `38181630859` is the current `main`, with
+`crates/ledger` computing roots for the first time.
 
 | Evidence | Result |
 |----------|--------|
 | `cargo fmt --check`, `clippy --all-targets -D warnings` | clean |
-| `cargo test` | `4 passed` (A-09 taxonomy) + `10 passed` (A-03 delta record: P1.1 round trip, ADR-029's field order, the slot table's first-touch order and its 65,536 ceiling, the doc↔contract mirror) + `7 passed` (A-08 `ActionTx`: wire tags, channel per kind, the A-03 seam, `SequenceId`'s total order, the doc 10 mirror) + `11 passed` (C1–C4 gates, SPEC-01 masking, contract↔spec mirror) = **32 passed — the same on all three runners**. That SPEC-01's *masked, never clamped* rule is guarded was checked by injecting a clamp into `DeltaRecord::new`, watching the roll test fail with `x: 4095` against `x: 0`, and reverting it |
+| `cargo test` | `4 passed` (A-09 taxonomy) + `10 passed` (A-03 delta record: P1.1 round trip, ADR-029's field order, the slot table's first-touch order and its 65,536 ceiling, the doc↔contract mirror) + `7 passed` (A-08 `ActionTx`: wire tags, channel per kind, the A-03 seam, `SequenceId`'s total order, the doc 10 mirror) + `8 passed` (A-10 shape: node kinds, the eight octant orderings, the derived empty ladder, the list's odd item, the epoch root's field order, the doc 03 mirror) + `11 passed` (C1–C4 gates, SPEC-01 masking, contract↔spec mirror) + `11 passed` (`crates/ledger/tests/root_vectors.rs`: the 15 published digests, the 13 empty levels pairwise distinct, child order hand-built against octant 1 rather than 2 or 4, position-keyed roots, the payload mask, the slot-reassignment hazard, and `node_parts` agreeing with the contract's reference `preimage`) = **51 passed — the same on all three runners**. SPEC-01's *masked, never clamped* rule was checked by injecting a clamp into `DeltaRecord::new` and watching the roll test fail with `x: 4095` against `x: 0`; the vectors were checked by reversing the child iteration in `octant_branch`, which moved `REGION_0` from `97627e32…` to `d748c899…` and failed two tests — while `child_order_is_x_low_bit_at_every_level` **stayed green**, because it re-derives through the builder under test. Only a pinned literal catches a shape break |
 | Gate C2 | the six `u64` lattice digests print **bit-identical on x86-64 and ARM64** (`0xa4659597a9d8aeca` … `0x8e6da94e370cbc70`); pinned in `crates/coords/tests/gates.rs` |
+| A-10 root vectors | `cargo run --release --example root_vectors -p ledger` prints the fifteen digests of doc 03 § The published vectors, and all three runners print them **byte-identically**, `EPOCH_0 91b97a52fc5137b50ec64550a94220daab0ffe05575bac6dbfda825a9947cc61` included — the first epoch root three machines have agreed on here. Not yet gate P1.5: spike S3 names four particular devices, and the browser half needs a WASM runner (OQ-41), not merely a compile |
 | Gate C4 | `max \|f32 − exact\| = 0` at radii 512 / 2048 / 4096 on every runner; casting globals first collapses 4032 of 4096 positions at `10⁹` |
-| `cargo deny check all -s` | `licenses ok: 0 errors, 0 warnings, 9 notes` — the 9 notes are one per unused allowance in `deny.toml`, an empty graph never hits them. It was 11 notes until the licence landed: the two extra were workspace members skipped as unlicensed, and members are now license-checked against **MIT OR Apache-2.0** |
-| Doc integrity | `18 files, 269 local links, 48 OQ + 9 SPEC + 29 ADR + 9 artifacts + 10 spikes` → no findings. Getting here meant fixing the checker: it opened a quoted region on every apostrophe, so the lifetime ticks in A-03's mirrored block made it swallow real braces and report a phantom imbalance on a block that is character-for-character its contract |
+| `no_std` / WASM | `cargo build --target wasm32-unknown-unknown -p contracts -p coords -p ledger` finishes: the contract guard still bites, and the **hasher** compiles for the browser target, which is what makes P1.5's M1-browser row possible rather than aspirational |
+| `cargo deny check all -s` | `advisories 0 / bans 0 / licenses 0 errors, 6 warnings, 12 notes / sources 0`. The graph is **no longer empty**: BLAKE3 arrived with `crates/ledger` plus the five crates its build needs (`cc`, `cfg-if`, `arrayvec`, `constant_time_eq`, `cpufeatures`), all inside `deny.toml`'s allow list, so ADR-028's "first external dependency" is now cargo-deny's first real audit. The 6 warnings are still-unused allowances; `unused-allowed-license` flipped from `allow` to `warn` in that same commit, as the file instructed |
+| Doc integrity | `18 files, 302 local links, 48 OQ + 9 SPEC + 30 ADR + 10 artifacts + 10 spikes` → no findings. Getting here meant fixing the checker: it opened a quoted region on every apostrophe, so the lifetime ticks in A-03's mirrored block made it swallow real braces and report a phantom imbalance on a block that is character-for-character its contract |
 
 **In the tree:** A-01 `contracts/coords.rs` — **frozen 2026-10-11**; its DRAFT header came off when
-[ADR-029](Decision-log) was signed off and locked [SPEC-09](Open-questions). A-03
+[ADR-029](Decision-log) was signed off and locked [SPEC-09](Open-questions). A-10
+`contracts/tree.rs` — **drafted 2026-10-11, frozen 2026-10-12** on [ADR-030](Decision-log), and the
+first artifact frozen against computed digests rather than against prose. A-03
 `contracts/delta.rs` and A-08 `contracts/tx.rs` — **drafted 2026-10-11, both DRAFT**: ADR-029 gave
 them a byte layout to be written against, so they are the record and the envelope, mirrored verbatim
 into docs 03 and 10 and pinned against drift by `delta_contract_matches_spec_document` and
@@ -116,13 +122,19 @@ payload field is opaque and A-08's identity widths are labelled drafts on purpos
 `contracts/errors.rs` — still **DRAFT**: it waits on the A-02/A-05/A-07 payloads and on A-08
 freezing (A-08 now *exists*, so what it owes A-09 is a decision, not a file), and now that A-01 is
 frozen, adopting A-01's newtypes for its coordinate payloads is a scheduled migration rather than a
-blocked one.
+blocked one. And `crates/ledger` — the workspace's **first crate with behaviour**: `node_parts` is the
+only place a preimage is built, `EmptyLadder` derives the thirteen absent-subtree digests, and it is
+`no_std` on purpose so the same code can root an epoch in a browser.
 
 **Still unmet (rest of the Phase 0 exit):** the S6 headless shader check has no CI job (no WGSL
 exists to compile, [OQ-41](Open-questions)); the dev-profile hot-reload loop needs `assetc`
 (Phase 1); WASM is compiled but never executed, so C2 covers x86-64 + ARM64 execution and WASM
 compilation only; **A-02/A-04/A-05/A-06/A-07 are unwritten** — they wait on their own open questions,
-while A-03 and A-08 are written but stay DRAFT until OQ-45/OQ-46 and SPEC-06 close.
+while A-03 and A-08 are written but stay DRAFT until OQ-45/OQ-46 and SPEC-06 close. The hasher also
+does not yet do the **commit path**: nothing writes a delta into a slab, so P1.2's throughput, P1.3's
+sub-ms Merkle pass and OQ-47's frame-0 visibility still have no code to measure, and the `12N`-hash
+cost model in doc 03 stays a hypothesis. `sort_walk_order` is an O(N²) insertion sort for the same
+reason — correct, allocation-free, and waiting on SPEC-06 and spike S2.
 
 49 validation gates are defined across the subsystem docs, in families **C** (02), **P1** (03),
 **R** (04), **SM** (05), **E** (06), **PH/AU/AN/DE** (07), **W** (08), **AS** (09) and **M** (10);

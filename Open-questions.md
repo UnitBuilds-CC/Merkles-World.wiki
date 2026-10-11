@@ -79,7 +79,9 @@ baked into every region root created after it), OQ-47 (which gate measures **fra
 visibility**? The mechanism is specified — a local delta projects into `M_active` on the frame it is
 made, rollback is one store of the previous `u64` back into its slot — but P1.2 measures commit
 *throughput* and OQ-18 is multiplayer round-trip, so the one property that makes the world feel
-responsive is currently only prose).
+responsive is currently only prose. Its trigger moved 2026-10-12: `crates/ledger` computes region and
+epoch roots now, but nothing writes a delta into a slab, so the commit path — and the gate that names
+when an edit becomes visible — is still owed.)
 
 ### Multiplayer & trust
 
@@ -119,7 +121,10 @@ blocker is gone. **Naming half still open** — the engine and game have no fina
 OQ-44 (how is "a value a root depends on is integer math only — no float, no transcendental"
 enforced **mechanically**? Today it is a review rule with no lint. Phase 0's only digest,
 `lattice_hash(seed: u64, pos: &GlobalVoxelPos) -> u64`, is integer-only by signature, so the rule
-holds by construction there; the exposure starts when the BLAKE3 root pass lands),
+holds by construction there; the exposure **started 2026-10-12**, when `crates/ledger` landed the
+BLAKE3 pass: its entry point is `node_parts(kind, level, &[&[u8]])` — bytes in, digest out, with no
+type between a caller and a preimage to refuse an `f32`'s bit pattern. The vector tests cover the
+digests that exist today and cannot forbid the next one),
 OQ-48 (which gate covers the **other two hot-reload paths**? `assetc`'s watch mode is specified and
 partly gated, but only the RON/text-asset half has one — AS1 (doc 09) and W4 (doc 08). A WGSL shader
 edit and a `.wasm` mod swap are the reloads the source actually promised and neither has a gate, so

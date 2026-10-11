@@ -25,9 +25,11 @@ Where a term is load-bearing, the canonical definition lives in the doc named be
 | **Event tag** | A named, versioned macro-causal fact in the ledger (e.g. `FlowBlocker{region, magnitude}`). The canonical form of macro causality. | 05 |
 | **Field (macro)** | A per-region scalar/vector (water table, fertility, population density) evolved by a rule with a declared jump method. | 05 |
 | **FlexBuffers** | FlatBuffers' schema-free variant, for genuinely dynamic payloads. | 09 |
+| **Epoch root** | The 32-byte BLAKE3 digest of one epoch's whole commitment: `genesis ‖ slot table ‖ regions ‖ events`, in that order, over the [ADR-030](Decision-log) **tree shape**. What a peer sends a peer, and the only thing a desync check can compare. Published as a vector: `EPOCH_0 91b97a52…` agrees byte-for-byte on x86-64 Linux, x86-64 Windows and ARM64 macOS. | 03 |
 | **Fuel metering** | WASM instruction budget per call; without it a mod's infinite loop freezes the client. | 08 |
 | **HDCS** | 64-bit Hierarchical Double-Origin Coordinate System — integer global space, float camera-relative space. ADR-016. | 02 |
 | **Hot reload** | Edit a text asset or shader, see it in the running game without a restart. | 09 |
+| **Intensional commitment** | Hashing *the rule that generates* a thing instead of its output. How [ADR-030](Decision-log)'s tree shape handles base terrain: `seed ‖ base_rule_id ‖ rule_version` goes into the root, not the region's 2³⁶ unedited voxels. The cost is that a rule change invalidates every root — which is exactly the visibility the design wants. | 03 |
 | **Jump method** | How a macro rule advances by Δt: `closed_form`, `matrix_exp`, `integral`, or `iterative {cap}`. Every rule must declare one. | 05 |
 | **Lazy evaluation** | Nothing is computed until something needs it. The engine's answer to unloaded chunks. | 01 |
 | **Ledger** | The append-only record of epochs, transactions and event tags. Holds roots and deltas — never block arrays. | 03 |
@@ -46,6 +48,7 @@ Where a term is load-bearing, the canonical definition lives in the doc named be
 | **Sector** | 16³ regions; the granularity of named event tags. | 02 |
 | **Slab** | Per-region append-only record buffer (since [ADR-029](Decision-log)), pre-allocated and contiguous. Writes are `O(1)` appends; resets are bump-pointer → 0. Its geometry and capacity are unsettled (**SPEC-06**, measured by spike S2), its addressing is not. | 03 |
 | **Sphere tracing** | Raymarching where each step equals the SDF value — a guaranteed-empty distance. | 04 |
+| **Tree shape** | The arity, child order, empty-node rules and integer byte order that turn a digest into a root. [ADR-028](Decision-log) chose the hash and deliberately did *not* choose this; [ADR-030](Decision-log) and **A-10** (`contracts/tree.rs`, frozen 2026-10-12) do, and `crates/ledger` executes it. Two peers agreeing on BLAKE3 but disagreeing on the shape compute different roots and neither errors. | 03 |
 | **Watch-list** | A region's registered interest in another region's field, for continuous drain/refill relationships. | 10 |
 | **WIT** | WASM Interface Types — the typed contract between the host engine and mods. | 08 |
 
