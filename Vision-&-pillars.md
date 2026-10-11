@@ -48,7 +48,9 @@ while you weren't looking, and it can prove it aged the same way for everyone el
 The source conversation is an *architecture* dialogue. It contains no gameplay design, no art
 direction, no UI, no lighting model, no save-file format, no **minimum-spec** performance budget
 (it aspires to "60+ FPS" but names no GPU, no resolution and no per-pass frame allocation — that is
-OQ-39) and no licensing position. The budget in docs/04 is **ours**, not the source's: geometry
+OQ-39) and no legal/licensing position — a gap the source genuinely left, whose licence half the
+project closed on 2026-10-11 with **MIT OR Apache-2.0** while product naming is still open
+([OQ-43](Open-questions)). The budget in docs/04 is **ours**, not the source's: geometry
 ≤ 8 ms + shading ≤ 4 ms + culling ≤ 1 ms + upload ≤ 1 ms = **14 ms committed, 2.7 ms headroom**
 against a 16.7 ms frame at 1080p/60 — provisional until spike S1 measures a real frame-time curve.
 The gap items are logged as `[gap]` items rather than invented — see

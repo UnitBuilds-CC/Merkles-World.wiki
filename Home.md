@@ -8,12 +8,14 @@ written by LLM agents or modders, never modelled or textured.
 **No 3D modelling. No textures. No mesh pipeline. No per-tick chunk simulation.**
 
 > **Status: Phase 0 in progress.** The architecture is fully written down, and its internal
-> contradictions are catalogued rather than hidden: nine registered SPEC conflicts (1 locked,
-> 6 proposals, 2 open — SPEC-09 still blocks freezing the coordinate and delta-record contracts)
-> plus 44 open questions. The first code has landed: a cargo workspace, the `contracts/` surface
-> (A-01 coordinates, A-09 error taxonomy — both **DRAFT**) and `crates/coords`, with gates C1–C4 as
-> real tests that run on three architectures in CI. There is still no engine runtime; that is
-> Phase 1. See [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
+> contradictions are catalogued rather than hidden: nine registered SPEC conflicts (4 locked,
+> 4 proposals, 1 open — SPEC-09, the conflict that had blocked freezing the coordinate and
+> delta-record contracts, was closed on 2026-10-11 by [ADR-029](Decision-log)) plus 44 open
+> questions. The first code has landed: a cargo workspace, the `contracts/` surface
+> (A-01 coordinates — **frozen 2026-10-11** — and A-09 error taxonomy, still draft) and
+> `crates/coords`, with gates C1–C4 as real tests that run on three architectures in CI. The repo is
+> licensed **MIT OR Apache-2.0**. There is still no engine runtime; that is Phase 1. See
+> [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
 
 ## The two-phase plan
 
@@ -63,6 +65,18 @@ repository under [`docs/`](https://github.com/UnitBuilds-CC/Merkles-World/tree/m
 
 Working rules for contributors (human or agent):
 [`AGENTS.md`](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/AGENTS.md).
+
+## License
+
+Licensed under either of
+
+- **MIT license** ([LICENSE-MIT](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/LICENSE-MIT))
+- **Apache License, Version 2.0** ([LICENSE-APACHE](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/LICENSE-APACHE))
+
+at your option. The same terms cover the code in `crates/` and `contracts/`, which declare
+`license = "MIT OR Apache-2.0"` in `[workspace.package]`; `cargo deny check licenses` enforces it in
+CI. This settles the licensing half of [OQ-43](Open-questions) (2026-10-11) — the naming half stays
+open, so the crates are not published yet.
 
 ## Contributing
 

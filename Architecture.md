@@ -2,6 +2,11 @@
 
 Condensed from [`docs/01-architecture.md`](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/01-architecture.md).
 
+**Status:** architecture specified. **A-01 `contracts/coords.rs` is frozen** (2026-10-11, on
+[ADR-029](Decision-log)'s sign-off) — every layer may now implement against the coordinate surface.
+The rest of `contracts/` is **not** frozen. A layer whose subsystem doc cites an open `SPEC`/`OQ` is
+a description, not a build target.
+
 ## The stack
 
 | Layer | Choice | Property |

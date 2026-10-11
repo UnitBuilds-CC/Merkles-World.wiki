@@ -42,7 +42,7 @@ Where a term is load-bearing, the canonical definition lives in the doc named be
 | **Rollback** | Reverting an optimistic local edit by storing its previous `u64` back into its slab slot. | 10 |
 | **SDF** | Signed distance function: negative inside, zero at surface, positive outside. The only geometry primitive. | 04 |
 | **Sector** | 16³ regions; the granularity of named event tags. | 02 |
-| **Slab** | Pre-allocated contiguous fixed-size memory keyed by region. Writes are `O(1)` stores; resets are bump-pointer → 0. Its exact length and addressing are unsettled (**SPEC-09**). | 03 |
+| **Slab** | Per-region append-only record buffer (since [ADR-029](Decision-log)), pre-allocated and contiguous. Writes are `O(1)` appends; resets are bump-pointer → 0. Its geometry and capacity are unsettled (**SPEC-06**, measured by spike S2), its addressing is not. | 03 |
 | **Sphere tracing** | Raymarching where each step equals the SDF value — a guaranteed-empty distance. | 04 |
 | **Watch-list** | A region's registered interest in another region's field, for continuous drain/refill relationships. | 10 |
 | **WIT** | WASM Interface Types — the typed contract between the host engine and mods. | 08 |

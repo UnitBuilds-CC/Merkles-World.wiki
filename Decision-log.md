@@ -32,7 +32,7 @@ A decision is changed by amending its ADR, never by quietly coding around it.
 | 009 | Tiered slabs: L1 VRAM hot / L2 RAM cold, LRU eviction + background micro-checkpoints | locked | forcing a sleep to free memory; unbounded VRAM growth |
 | 015 | FlatBuffers + bitpacked `u64` deltas for runtime/ledger data | locked | Cap'n Proto; JSON at runtime |
 | 028 | BLAKE3-256 as the ledger digest | proposed | SHA-256 (slow, no benefit here); non-crypto hashes |
-| 029 | Resolve SPEC-09 by taking the slab **out of the record address**: 16-bit region slot + 36-bit intra-region position (three 12-bit local offsets) + 12-bit payload = exactly one `u64`. Slabs become append-only record buffers, so their geometry is an allocation choice, not an addressing constraint | **proposed — needs sign-off**; SPEC-09 stays open and blocks freezing A-01 / A-03 | widen the record to 84 → 96/128 bits (worse per-edit storage, abandons ADR-015); keep 8 bytes with the 16 bits indexing an unbounded per-region sparse edit list; shrink the slab to ≤2¹⁶ voxels so 16 bits fits |
+| 029 | Resolve SPEC-09 by taking the slab **out of the record address**: 16-bit region slot + 36-bit intra-region position (three 12-bit local offsets) + 12-bit payload = exactly one `u64`. Slabs become append-only record buffers, so their geometry is an allocation choice, not an addressing constraint | **locked 2026-10-11** — signed off; resolves SPEC-09, freezes A-01 and gives A-03 / A-08 a byte layout | widen the record to 84 → 96/128 bits (worse per-edit storage, abandons ADR-015); keep 8 bytes with the 16 bits indexing an unbounded per-region sparse edit list; shrink the slab to ≤2¹⁶ voxels so 16 bits fits |
 
 ## Rendering & content
 

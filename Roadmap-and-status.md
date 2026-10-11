@@ -8,12 +8,12 @@ Authoritative version: [`docs/11-roadmap.md`](https://github.com/UnitBuilds-CC/M
 |------|-------|
 | Architecture specified | **done** — design level only |
 | Engine code | **first code landed** (Phase 0) — `contracts/` + `crates/coords`, no engine runtime yet |
-| SPEC conflicts (doc 13) | 9 registered — 1 locked (SPEC-02 → ADR-017), 6 proposals, 2 open (SPEC-07, SPEC-09) |
-| Open questions | 44 tracked |
-| Blocking artifacts A-01…A-09 | 2 drafted in code (A-01 `contracts/coords.rs`, A-09 `contracts/errors.rs`), both under DRAFT headers; A-02…A-08 unwritten |
+| SPEC conflicts (doc 13) | 9 registered — 4 locked (SPEC-02 → ADR-017; SPEC-01, SPEC-03, SPEC-09 → ADR-029, 2026-10-11), 4 proposals, 1 open (SPEC-07) |
+| Open questions | 44 tracked (licensing half of OQ-43 decided 2026-10-11: MIT OR Apache-2.0) |
+| Blocking artifacts A-01…A-09 | A-01 `contracts/coords.rs` **frozen 2026-10-11**; A-09 `contracts/errors.rs` drafted under a DRAFT header; A-02…A-08 unwritten — though [ADR-029](Decision-log) unblocked A-03 and A-08, so those two are now writable |
 | Research spikes S1–S10 | not run |
 | Validation gates | C1–C4 run in CI (x86-64 Linux / x86-64 Windows / ARM64 macOS + a wasm32 compile) |
-| Public repo | main published, wiki mirrored |
+| Public repo | main published, wiki mirrored, licensed **MIT OR Apache-2.0** |
 
 ## Sequencing principle
 
@@ -33,14 +33,14 @@ the open questions get answered, so they are the only thing writable while quest
 
 | ID | Artifact | Blocked by |
 |----|----------|-----------|
-| A-01 | `contracts/coords.rs` — `GlobalVoxelPos`, `RegionKey`, `LocalOffset`, `SlabKey`, `SectorKey`, `AabbI64`, octree key derivation | SPEC-01/03/06 + **SPEC-09** |
+| A-01 | `contracts/coords.rs` — `GlobalVoxelPos`, `RegionKey`, `LocalOffset`, `SlabKey`, `SectorKey`, `AabbI64`, octree key derivation, `region_key()` / `local_offset()` | **frozen 2026-10-11.** Was SPEC-01/03/06 + **SPEC-09**: [ADR-029](Decision-log) locks SPEC-09, pins SPEC-01/03, and reclassifies SPEC-06 as doc 03's allocation choice rather than an addressing constraint |
 | A-02 | `contracts/ledger-api.wit` — frozen v1 host surface | OQ-34, ADR-013 |
-| A-03 | delta record layout — packed `u64`, region-slot table, epoch header | SPEC-03 + **SPEC-09**, gate P1.1 |
+| A-03 | delta record layout — the packed `u64`, region-slot table, epoch header | **unblocked 2026-10-11** — SPEC-09 locked by ADR-029 (`\|16 slot\|36 intra-region\|12 payload\|`); gate P1.1 still to write, and the 12-bit payload's division plus SPEC-06's slab capacity are this file's to decide |
 | A-04 | macro field schema + rule library interfaces | OQ-01, OQ-08 |
 | A-05 | event tag registry (enumerated, versioned) | OQ-08, gate SM1 / spike S7 |
 | A-06 | circuit graph IR + stateful node interface | OQ-02 |
 | A-07 | SDF node grammar schema (`.fbs` + interpreter signature) | ADR-012 |
-| A-08 | `ActionTx` wire layout | SPEC-03 + **SPEC-09**, doc 10 |
+| A-08 | `ActionTx` wire layout | **unblocked 2026-10-11** — SPEC-09 locked; doc 10 supplies the envelope, A-03 supplies the record |
 | A-09 | error taxonomy + determinism violation codes | doc 12 |
 
 ## Spikes (throwaway, timeboxed)
@@ -90,9 +90,10 @@ model.
 
 ### Phase 0 status — 2026-10-11
 
-Measured locally (x86-64 Windows) and on CI run `38124937828` (x86-64 Linux, x86-64 Windows,
-ARM64 macOS), both at `rustc 1.92.0`. Six jobs green: three gate jobs, the `wasm32-unknown-unknown`
-build, `cargo-deny`, docs integrity.
+Measured locally (x86-64 Windows) and on CI runs `38124937828` and `38150859744` (x86-64 Linux,
+x86-64 Windows, ARM64 macOS), both at `rustc 1.92.0`. Six jobs green on each: three gate jobs, the
+`wasm32-unknown-unknown` build, `cargo-deny`, docs integrity. `38150859744` is the run that covers
+the ADR-029 sign-off, A-01's freeze and the licence.
 
 | Evidence | Result |
 |----------|--------|
@@ -100,16 +101,21 @@ build, `cargo-deny`, docs integrity.
 | `cargo test` | `4 passed` (A-09 taxonomy) + `11 passed` (C1–C4 gates, SPEC-01 masking, contract↔spec mirror) — **the same on all three runners** |
 | Gate C2 | the six `u64` lattice digests print **bit-identical on x86-64 and ARM64**; pinned in `crates/coords/tests/gates.rs` |
 | Gate C4 | `max \|f32 − exact\| = 0` at radii 512 / 2048 / 4096 on every runner; casting globals first collapses 4032 of 4096 positions at `10⁹` |
-| Doc integrity | `18 files, 221 local links, 44 OQ + 9 SPEC + 29 ADR + 9 artifacts + 10 spikes` → no findings |
+| `cargo deny check all -s` | `licenses ok: 0 errors, 0 warnings, 9 notes` — the 9 notes are one per unused allowance in `deny.toml`, an empty graph never hits them. It was 11 notes until the licence landed: the two extra were workspace members skipped as unlicensed, and members are now license-checked against **MIT OR Apache-2.0** |
+| Doc integrity | `18 files, 242 local links, 44 OQ + 9 SPEC + 29 ADR + 9 artifacts + 10 spikes` → no findings |
 
-**In the tree:** A-01 `contracts/coords.rs` and A-09 `contracts/errors.rs`, both under explicit
-**DRAFT** headers. A-01 is not frozen — that waits on [SPEC-09](Open-questions), whose proposed
-resolution is [ADR-029](Decision-log) and is still unsigned.
+**In the tree:** A-01 `contracts/coords.rs` — **frozen 2026-10-11**; its DRAFT header came off when
+[ADR-029](Decision-log) was signed off and locked [SPEC-09](Open-questions). A-09
+`contracts/errors.rs` — still **DRAFT**: it waits on the A-02/A-08/A-05/A-07 payload shapes, and now
+that A-01 is frozen, adopting A-01's newtypes for its coordinate payloads is a scheduled migration
+rather than a blocked one.
 
 **Still unmet (rest of the Phase 0 exit):** the S6 headless shader check has no CI job (no WGSL
 exists to compile, [OQ-41](Open-questions)); the dev-profile hot-reload loop needs `assetc`
 (Phase 1); WASM is compiled but never executed, so C2 covers x86-64 + ARM64 execution and WASM
-compilation only; A-02…A-08 are unwritten.
+compilation only; A-02…A-08 are unwritten. [ADR-029](Decision-log) changed the shape of that work:
+**A-03 and A-08 are no longer blocked** — they have a byte layout and can be written now — while
+A-02/A-04/A-05/A-06/A-07 still wait on their own open questions.
 
 49 validation gates are defined across the subsystem docs, in families **C** (02), **P1** (03),
 **R** (04), **SM** (05), **E** (06), **PH/AU/AN/DE** (07), **W** (08), **AS** (09) and **M** (10);
