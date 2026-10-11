@@ -10,11 +10,14 @@ written by LLM agents or modders, never modelled or textured.
 > **Status: Phase 0 in progress.** The architecture is fully written down, and its internal
 > contradictions are catalogued rather than hidden: nine registered SPEC conflicts (4 locked,
 > 4 proposals, 1 open — SPEC-09, the conflict that had blocked freezing the coordinate and
-> delta-record contracts, was closed on 2026-10-11 by [ADR-029](Decision-log)) plus 44 open
+> delta-record contracts, was closed on 2026-10-11 by [ADR-029](Decision-log)) plus 48 open
 > questions. The first code has landed: a cargo workspace, the `contracts/` surface
-> (A-01 coordinates — **frozen 2026-10-11** — and A-09 error taxonomy, still draft) and
-> `crates/coords`, with gates C1–C4 as real tests that run on three architectures in CI. The repo is
-> licensed **MIT OR Apache-2.0**. There is still no engine runtime; that is Phase 1. See
+> (A-01 coordinates — **frozen 2026-10-11** — plus A-03 delta record, A-08 `ActionTx` and A-09 error
+> taxonomy, all three still draft) and `crates/coords`, with **32 tests** green and gates C1–C4
+> running on three architectures in CI. The repo is
+> licensed **MIT OR Apache-2.0**, and [ADR-026](Decision-log) (`wgpu`) and [ADR-028](Decision-log)
+> (BLAKE3-256) were **signed off 2026-10-11** — the two decisions that let engine code start, and the
+> workspace's first external dependencies. There is still no engine runtime; that is Phase 1. See
 > [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
 
 ## The two-phase plan

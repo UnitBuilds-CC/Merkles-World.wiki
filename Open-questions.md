@@ -17,14 +17,15 @@ Status vocabulary: `open` · `proposal` (written, needs sign-off) · `locked` (a
 
 These are genuine conflicts inside the source material. Each one silently breaks a pillar if code
 is written against the wrong reading. **9 registered: 4 locked — SPEC-01, SPEC-02, SPEC-03,
-SPEC-09 — 4 proposals, and 1 open (SPEC-07).**
+SPEC-09 — 4 proposals, and 1 open (SPEC-07). One proposal is now half-closed: SPEC-04's hashing
+role is settled by [ADR-028](Decision-log)'s sign-off, its terrain-continuity role is not.**
 
 | ID | Conflict | Resolution | Status |
 |----|----------|------------|--------|
 | SPEC-01 | `LocalOffset` is "12-bit uint (0..4095)" in prose but `u16` in the Rust | keep `u16` field type, 12-bit valid range; masked, never clamped | **locked 2026-10-11** — pinned by A-01's freeze; [ADR-029](Decision-log)'s consequences leave `LocalOffset` as drafted, so amending it now takes the contract-change route (AGENTS.md §2) |
 | SPEC-02 | The sketch lets the GPU compute block state, but WGSL `f32` transcendentals differ per adapter → every GPU reports desync | **ADR-017**: simulation computed in deterministic Rust/WASM; the GPU projects, never decides | **locked** |
 | SPEC-03 | A bitpacked `u64` holding X/Y/Z (12 bits each) + material ID cannot also hold an `i64` global position | region-slot indirection: the slot table lives in the epoch header and the region key itself (3×`i64`) is never packed. **Field widths: the original `\|16 region slot\|16 intra-slab\|32 value\|` split is superseded by [ADR-029](Decision-log)'s `\|16 region slot\|36 intra-region\|12 payload\|`** | **locked 2026-10-11** — [ADR-029](Decision-log) signed off, which settles the field widths. How the 12-bit **payload** divides (material / flags / quantity) is still doc 03's call |
-| SPEC-04 | "cryptographic hash (like SHA-256)" vs "spatial hash / Morton" vs "Perlin/Simplex" for spatial continuity | two hashing roles: BLAKE3 for identity/roots, an integer spatial hash / noise lattice for terrain continuity. No doc yet says how base `f(pos, t)` stays coherent across region boundaries — that is OQ-27 | proposal (ADR-028); terrain half **open** |
+| SPEC-04 | "cryptographic hash (like SHA-256)" vs "spatial hash / Morton" vs "Perlin/Simplex" for spatial continuity | two hashing roles: BLAKE3 for identity/roots, an integer spatial hash / noise lattice for terrain continuity. No doc yet says how base `f(pos, t)` stays coherent across region boundaries — that is OQ-27 | hashing half **locked 2026-10-11** — [ADR-028](Decision-log) signed off: BLAKE3-256, 32-byte digests, domain-separated prefixes, published test vectors. Terrain half **open** (OQ-27) |
 | SPEC-05 | `S_{t+1} = f(S_t)` (iterative CA) vs "fast-forwarding takes milliseconds / `O(log Δt)`" | per-field clocks: every rule declares `iterative {cap}`, `closed_form` or `integral`; iterative rules advance by `min(Δt, cap)` and are never claimed exact beyond the cap | proposal |
 | SPEC-06 | Slab identity: volume? column? plane? A whole region is 4096³ = 2³⁶ voxels (64 GiB at 1 B/voxel); one 4096² cross-section is still 2²⁴ (16 MiB) | canonical `(RegionKey, axis, plane_index)` — a **256²×64 plane tile = 2²² voxels (4 MiB)**, 3 orientations | proposal (doc 03) — [ADR-029](Decision-log) (accepted 2026-10-11) took the slab out of the record address, so this is an allocation/streaming choice rather than an addressing constraint. Geometry still undecided, no longer blocking A-01 or A-03 |
 | SPEC-07 | Circuit cache invalidation: whole component or dirty subgraph? | undefined in the source; measured by **spike S10** (doc 11) on a real build | **open** |
@@ -56,8 +57,10 @@ seconds, or days?).
 
 ### Rendering & feel
 
-OQ-10, OQ-12 (transparency, water, volumetrics under raymarching), OQ-26 (`wgpu` vs a thinner
-custom layer), OQ-27 (noise evaluated at runtime or precomputed), OQ-28 (does laziness freeze an
+OQ-10, OQ-12 (transparency, water, volumetrics under raymarching), OQ-26 (**answered 2026-10-11 by
+[ADR-026](Decision-log)'s sign-off — `wgpu` is the GPU substrate and the raymarcher is ours, written
+as a WGSL compute pipeline; the *cost* half of the question is still owed by spikes S1/S9**),
+OQ-27 (noise evaluated at runtime or precomputed), OQ-28 (does laziness freeze an
 unwatched clock's displayed state?), OQ-39 (minimum-spec performance budget — no target means no
 definition of done), OQ-40 (audio engine/DSP and voice management ownership).
 
@@ -69,7 +72,14 @@ too?), OQ-24 (compaction cadence beyond sleep),
 OQ-30 (FlatBuffer schema versioning and migration — old worlds must load in new engines),
 OQ-37 (names and repo layout for two products — it used to carry the licence too, decided
 2026-10-11 as MIT OR Apache-2.0), OQ-38 (target platforms: browser makes WASM+WGSL a hard
-requirement; console contradicts the mod story).
+requirement; console contradicts the mod story), OQ-45 (how do the delta record's **12 payload bits**
+divide between material id, flags and quantity? [ADR-029](Decision-log) fixed the width and A-03
+packs it as one opaque `u16`, but 12 bits is not enough for all three meanings — and the answer is
+baked into every region root created after it), OQ-47 (which gate measures **frame-0 edit
+visibility**? The mechanism is specified — a local delta projects into `M_active` on the frame it is
+made, rollback is one store of the previous `u64` back into its slot — but P1.2 measures commit
+*throughput* and OQ-18 is multiplayer round-trip, so the one property that makes the world feel
+responsive is currently only prose).
 
 ### Multiplayer & trust
 
@@ -78,7 +88,12 @@ OQ-14 (anti-cheat: is client authority over local deltas exploitable?), OQ-18 (l
 concurrency targets), OQ-31 (exploit economics: mods spawning unbounded entities to force expensive
 field evaluation), OQ-34 (WASM permissions and quotas — a mod enumerating world state is a
 memory-exhaustion vector), OQ-35 (concurrent edits to the same circuit input or entity field),
-OQ-36 (watch-lists: who may register interest in another region's field, and at what memory cost).
+OQ-36 (watch-lists: who may register interest in another region's field, and at what memory cost),
+OQ-46 (wire identities and trust: what a `PeerID`, `ActorID`, `EntityID` and `ModuleID` *are*, who
+issues them, how wide they really are, and which scheme signs an `ActionTx`. A-08 carries each as a
+labelled draft integer and the signature as opaque bytes, because inventing a width or an algorithm
+here would be a fake commitment a real scheme breaks — and doc 10 says the envelope is *dominated*
+by the signature, so the one field that cannot shrink is the one nobody has chosen).
 
 ### Modding & content
 
@@ -104,7 +119,12 @@ blocker is gone. **Naming half still open** — the engine and game have no fina
 OQ-44 (how is "a value a root depends on is integer math only — no float, no transcendental"
 enforced **mechanically**? Today it is a review rule with no lint. Phase 0's only digest,
 `lattice_hash(seed: u64, pos: &GlobalVoxelPos) -> u64`, is integer-only by signature, so the rule
-holds by construction there; the exposure starts when the BLAKE3 root pass lands).
+holds by construction there; the exposure starts when the BLAKE3 root pass lands),
+OQ-48 (which gate covers the **other two hot-reload paths**? `assetc`'s watch mode is specified and
+partly gated, but only the RON/text-asset half has one — AS1 (doc 09) and W4 (doc 08). A WGSL shader
+edit and a `.wasm` mod swap are the reloads the source actually promised and neither has a gate, so
+while it stays unassigned the dev-profile promise — "edit a file, see the change" — is **unmet**, not
+nearly-met).
 
 ## Claims inherited from the source, unmeasured
 

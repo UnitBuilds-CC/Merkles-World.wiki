@@ -31,7 +31,7 @@ A decision is changed by amending its ADR, never by quietly coding around it.
 | 008 | Slab allocator with bump-pointer reset → `O(1)` edits and `O(1)` mass free | locked | per-edit heap allocation; copy-on-write chunk arrays |
 | 009 | Tiered slabs: L1 VRAM hot / L2 RAM cold, LRU eviction + background micro-checkpoints | locked | forcing a sleep to free memory; unbounded VRAM growth |
 | 015 | FlatBuffers + bitpacked `u64` deltas for runtime/ledger data | locked | Cap'n Proto; JSON at runtime |
-| 028 | BLAKE3-256 as the ledger digest | proposed | SHA-256 (slow, no benefit here); non-crypto hashes |
+| 028 | BLAKE3-256 as the ledger digest | **locked 2026-10-11** — signed off: 32-byte digests with domain-separated leaf/branch/event-tag/entity-state prefixes. Locks [SPEC-04](Open-questions)'s hashing half and makes BLAKE3 the first external dependency the workspace takes. **Not settled by it:** the Merkle tree shape (arity, child order, empty-node rule) — `crates/ledger`'s first job, and it must become a contract with published test vectors before any root is canonical | SHA-256 (slow, no benefit here); non-crypto hashes |
 | 029 | Resolve SPEC-09 by taking the slab **out of the record address**: 16-bit region slot + 36-bit intra-region position (three 12-bit local offsets) + 12-bit payload = exactly one `u64`. Slabs become append-only record buffers, so their geometry is an allocation choice, not an addressing constraint | **locked 2026-10-11** — signed off; resolves SPEC-09, freezes A-01 and gives A-03 / A-08 a byte layout | widen the record to 84 → 96/128 bits (worse per-edit storage, abandons ADR-015); keep 8 bytes with the 16 bits indexing an unbounded per-region sparse edit list; shrink the slab to ≤2¹⁶ voxels so 16 bits fits |
 
 ## Rendering & content
@@ -41,7 +41,7 @@ A decision is changed by amending its ADR, never by quietly coding around it.
 | 011 | Assets are code: SDF raymarching, no meshes, no textures | locked | mesh + PNG pipeline |
 | 012 | Shape/material **node grammar** interpreted by one master shader | locked | one hand-written shader per entity; a visual node editor at runtime |
 | 024 | Spatial BVH mapped to slabs for SDF culling | locked | evaluating every SDF for every ray |
-| 026 | Reuse an existing GPU runtime (`wgpu`); do not hand-write low-level plumbing | **proposed** (source was self-contradictory; measured by S1/S9) | hand-written Vulkan; adopting a mesh-based voxel engine |
+| 026 | Reuse an existing GPU runtime (`wgpu`); do not hand-write low-level plumbing | **locked 2026-10-11** — signed off: `wgpu` is the substrate and the raymarcher is ours, written as a WGSL compute pipeline. Answers [OQ-26](Open-questions)'s choice half; spike **S9** still owes the cost half | hand-written Vulkan; adopting a mesh-based voxel engine (Luanti/Minetest — rejected as a mesh renderer against ADR-011); Bevy only if its plumbing pays for itself |
 | 014 | Universal authoring formats compiled on save; **RON canonical**, JSON accepted | locked | JSON at runtime; binary-only authoring |
 
 ## Simulation, logic, physics

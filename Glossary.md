@@ -9,7 +9,7 @@ Where a term is load-bearing, the canonical definition lives in the doc named be
 
 | Term | Definition | Doc |
 |------|-----------|-----|
-| **ActionTx** | A signed action intent broadcast to peers: `⟨SequenceID, ActorID, Kind, Target, Payload, TickEpoch, Signature⟩`. The unit of multiplayer traffic. | 10 |
+| **ActionTx** | A signed action intent broadcast to peers: `⟨SequenceID, ActorID, Kind, Target, Payload, TickEpoch, Signature⟩`. The unit of multiplayer traffic. `Target` is the address half, `Payload` the value half, and for a slab mutation the two together are exactly one **delta record** (**A-03**). | 10 |
 | **assetc** | The asset compiler: parses authoring text, validates against schema, lowers to FlatBuffers/WASM data. Watch mode in dev, pack mode for release. | 09 |
 | **BVH** | Bounding volume hierarchy over active SDFs, so a ray skips an entity in `O(log N)` unless it actually hits its coarse bounds. | 04 |
 | **Camera anchor** | The integer world position local (f32) space is measured from this frame: `P_local = P_global − C_global`. | 02 |
@@ -18,6 +18,7 @@ Where a term is load-bearing, the canonical definition lives in the doc named be
 | **Compaction** | The epoch-commit step: bake outstanding deltas into a new genesis state, recompute roots, reset slab bump pointers. The LSM-tree analogy. | 03 |
 | **Circuit graph** | The compiled topology of a connected wire network: nodes, zero-latency edges, transfer function `f(I₁…Iₙ, t)`. | 06 |
 | **Delta mask (`M_local`)** | The sparse set of player-authored differences from base state. The world's only memory of what the player did. | 03 |
+| **Delta record** | The one `u64` a slab appends: `\|16 region slot\|36 intra-region (3×12 bits)\|12 payload\|` — [ADR-029](Decision-log)'s layout, drafted as `contracts/delta.rs` (**A-03**). It is the whole memory of an edit, and the only thing a replay needs to find the voxel it changed. | 03 |
 | **Determinism boundary** | Simulation state is computed in Rust/WASM and never by a shader. ADR-017. | 03 |
 | **Domain deformation** | Animation by warping the space an SDF is evaluated in, instead of moving vertices. | 07 |
 | **Epoch** | One committed world state, identified by a root hash. The ledger is a sequence of epochs. | 03 |
@@ -38,6 +39,7 @@ Where a term is load-bearing, the canonical definition lives in the doc named be
 | **Octree root** | A region's Merkle root derived from its children. Local, so edits don't re-hash the world. | 03 |
 | **Prompt-to-mod** | In-game LLM authoring that emits RON + WGSL + WASM, then runs the same validation path as a hand-written mod. | 08 |
 | **Region** | 4096³ voxels, addressed by `RegionKey` (3×`i64`). The unit of the Merkle tree and of slab keying. | 02 |
+| **Region slot** | One epoch's temporary 16-bit index for a region, assigned in first-touch order, held in the epoch header and rebuilt deterministically at replay — what a delta record carries so the 3×`i64` region key itself never has to be packed. At most 65,536 distinct regions per epoch record stream. | 02 |
 | **RON** | Rusty Object Notation — the canonical in-repo authoring format (comments, trailing commas, maps 1:1 to structs). | 09 |
 | **Rollback** | Reverting an optimistic local edit by storing its previous `u64` back into its slab slot. | 10 |
 | **SDF** | Signed distance function: negative inside, zero at surface, positive outside. The only geometry primitive. | 04 |
