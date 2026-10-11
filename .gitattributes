@@ -1,0 +1,5 @@
+# Same policy as the engine repository: LF in the objects, LF on checkout. Without this the
+# hosted wiki diffs flip every line on any contributor whose git normalizes on commit, and a
+# noisy diff hides the one line that actually changed.
+* text=auto eol=lf
+*.md text eol=lf
