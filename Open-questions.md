@@ -16,18 +16,20 @@ Status vocabulary: `open` · `proposal` (written, needs sign-off) · `locked` (a
 ## SPEC — contradictions found in the design
 
 These are genuine conflicts inside the source material. Each one silently breaks a pillar if code
-is written against the wrong reading.
+is written against the wrong reading. **9 registered: 1 locked (SPEC-02), 6 proposals, 2 open
+(SPEC-07, SPEC-09).**
 
 | ID | Conflict | Resolution | Status |
 |----|----------|------------|--------|
 | SPEC-01 | `LocalOffset` is "12-bit uint (0..4095)" in prose but `u16` in the Rust | keep `u16` field type, 12-bit valid range; masked, never clamped | proposal |
 | SPEC-02 | The sketch lets the GPU compute block state, but WGSL `f32` transcendentals differ per adapter → every GPU reports desync | **ADR-017**: simulation computed in deterministic Rust/WASM; the GPU projects, never decides | **locked** |
-| SPEC-03 | A bitpacked `u64` holding X/Y/Z (12 bits each) + material ID cannot also hold an `i64` global position | region-slot indirection `\|16 region slot\|16 intra-slab\|32 value\|`; the region key itself never packs | proposal |
-| SPEC-04 | "cryptographic hash (like SHA-256)" vs "spatial hash / Morton" vs "Perlin/Simplex" for spatial continuity | two hashing roles: BLAKE3 for identity/roots, integer hash + spline interpolation for terrain | proposal |
-| SPEC-05 | `S_{t+1} = f(S_t)` (iterative CA) vs "fast-forwarding takes milliseconds / `O(log Δt)`" | per-field clocks: every rule declares `iterative {cap}`, `closed_form` or `integral`; iterative rules are never claimed exact beyond the cap | proposal |
-| SPEC-06 | Slab identity: volume? column? plane? A 4096³ slab is 2²⁴ voxels | canonical `(RegionKey, axis, plane_index)` — a 4096²×64 **plane** slab, 3 orientations | proposal |
-| SPEC-07 | Circuit cache invalidation: whole component or dirty subgraph? | undefined in the source; must be measured on real builds | **open** |
+| SPEC-03 | A bitpacked `u64` holding X/Y/Z (12 bits each) + material ID cannot also hold an `i64` global position | region-slot indirection: the slot table lives in the epoch header and the region key itself (3×`i64`) is never packed. **Field widths: the original `\|16 region slot\|16 intra-slab\|32 value\|` split is superseded by [ADR-029](Decision-log)'s `\|16 region slot\|36 intra-region\|12 payload\|`** | proposal — ADR-029 pending sign-off, see **SPEC-09** |
+| SPEC-04 | "cryptographic hash (like SHA-256)" vs "spatial hash / Morton" vs "Perlin/Simplex" for spatial continuity | two hashing roles: BLAKE3 for identity/roots, an integer spatial hash / noise lattice for terrain continuity. No doc yet says how base `f(pos, t)` stays coherent across region boundaries — that is OQ-27 | proposal (ADR-028); terrain half **open** |
+| SPEC-05 | `S_{t+1} = f(S_t)` (iterative CA) vs "fast-forwarding takes milliseconds / `O(log Δt)`" | per-field clocks: every rule declares `iterative {cap}`, `closed_form` or `integral`; iterative rules advance by `min(Δt, cap)` and are never claimed exact beyond the cap | proposal |
+| SPEC-06 | Slab identity: volume? column? plane? A whole region is 4096³ = 2³⁶ voxels (64 GiB at 1 B/voxel); one 4096² cross-section is still 2²⁴ (16 MiB) | canonical `(RegionKey, axis, plane_index)` — a **256²×64 plane tile = 2²² voxels (4 MiB)**, 3 orientations | proposal — under [ADR-029](Decision-log) (proposed) the slab no longer has to fit a record field, so this becomes an allocation/streaming choice rather than an addressing constraint |
+| SPEC-07 | Circuit cache invalidation: whole component or dirty subgraph? | undefined in the source; measured by **spike S10** (doc 11) on a real build | **open** |
 | SPEC-08 | "The player sleeps" as the commit boundary is single-player; multiplayer has no single sleeper | one global epoch on quorum-or-timer (ADR-027); compaction stays a policy callback (ADR-004) | proposal |
+| SPEC-09 | The SPEC-03 record cannot address the SPEC-06 slab: `intra-slab offset 16 bits` indexes 2¹⁶ = 65,536 positions, while the slab holds 2²² voxels and a region holds 2³⁶ — so the 16 bits is neither a voxel index nor a slab index as written | three ways were open: (a) widen the record to 16 + 36 + 32 = 84 bits, rounded to 96 or 128; (b) shrink the slab to ≤ 2¹⁶ voxels and add more slabs per plane; (c) keep 8 bytes and make the 16 bits an index into a per-region **sparse edit list**. **Recommendation on file: [ADR-029](Decision-log) drops the slab from the address and splits the `u64` as `\|16 region slot\|36 intra-region (3×12)\|12 payload\|` — exactly 64 bits, and slabs become append-only record buffers** | **open** — ADR-029 is `proposed` and needs sign-off; blocks freezing A-01 `contracts/coords.rs` and A-03's record layout (both are in the tree under DRAFT headers) |
 
 ## OQ — the questions that gate implementation
 
@@ -35,7 +37,7 @@ is written against the wrong reading.
 
 - **OQ-01 — Can distant causality actually propagate?** Dam in region A dries region B within one
   epoch, without loading region B. The project's central unknown; the ledger's entire value
-  proposition depends on it. Decided by **spike S7 (gate G1)**.
+  proposition depends on it. Decided by **spike S7, gate SM1**.
 - **OQ-02 — How do stateful/sequential circuits work** (latches, counters, feedback) in an acyclic
   `f(inputs, t)` solver? Circuits are unimplementable without this, and automation is a core pillar.
 - **OQ-03 — What does the server store and validate** if it holds no voxel arrays? Defines hosting
@@ -61,8 +63,9 @@ definition of done), OQ-40 (audio engine/DSP and voice management ownership).
 
 ### State, storage & determinism
 
-OQ-17 (several mods mutating the same field in one epoch), OQ-22 (circuit recompile cost mid-edit),
-OQ-23 (event log only, or materialized region fields too?), OQ-24 (compaction cadence beyond sleep),
+OQ-17 (several mods mutating the same field in one epoch), OQ-22 (circuit recompile cost mid-edit —
+measured by spike S10 together with SPEC-07), OQ-23 (event log only, or materialized region fields
+too?), OQ-24 (compaction cadence beyond sleep),
 OQ-30 (FlatBuffer schema versioning and migration — old worlds must load in new engines),
 OQ-37 (names, license, repo layout for two products), OQ-38 (target platforms: browser makes
 WASM+WGSL a hard requirement; console contradicts the mod story).
@@ -89,9 +92,15 @@ OQ-33 (mod version migration windows).
 ### Process & tooling
 
 OQ-41 (the agent harness itself: orchestration tool, worktree strategy, a CI runner that can do
-headless WebGPU, how prompts and contexts are versioned with the code),
+headless WebGPU, how prompts and contexts are versioned with the code). Phase 0 settled part of it —
+there is a workflow that runs the Rust, WASM-compile, dependency and doc-integrity gates — but the
+headless-WebGPU runner is still undecided, so spike S6 has no CI job,
 OQ-43 (public-release hygiene: this repo is already public, but there are no final names and no
-chosen license — an unlicensed public repo means no one may legally use it).
+chosen license — an unlicensed public repo means no one may legally use it),
+OQ-44 (how is "a value a root depends on is integer math only — no float, no transcendental"
+enforced **mechanically**? Today it is a review rule with no lint. Phase 0's only digest,
+`lattice_hash(seed: u64, pos: &GlobalVoxelPos) -> u64`, is integer-only by signature, so the rule
+holds by construction there; the exposure starts when the BLAKE3 root pass lands).
 
 ## Claims inherited from the source, unmeasured
 

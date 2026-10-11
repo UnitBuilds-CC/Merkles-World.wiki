@@ -7,11 +7,12 @@ Authoritative version: [`docs/11-roadmap.md`](https://github.com/UnitBuilds-CC/M
 | Gate | State |
 |------|-------|
 | Architecture specified | **done** — design level only |
-| Engine code | **none** |
-| SPEC conflicts (doc 13) | 7 of 8 open, 1 locked (SPEC-02 → ADR-017) |
-| Open questions | 43 tracked |
-| Blocking artifacts A-01…A-09 | not written |
-| Research spikes S1–S9 | not run |
+| Engine code | **first code landed** (Phase 0) — `contracts/` + `crates/coords`, no engine runtime yet |
+| SPEC conflicts (doc 13) | 9 registered — 1 locked (SPEC-02 → ADR-017), 6 proposals, 2 open (SPEC-07, SPEC-09) |
+| Open questions | 44 tracked |
+| Blocking artifacts A-01…A-09 | 2 drafted in code (A-01 `contracts/coords.rs`, A-09 `contracts/errors.rs`), both under DRAFT headers; A-02…A-08 unwritten |
+| Research spikes S1–S10 | not run |
+| Validation gates | C1–C4 run in CI (x86-64 Linux / x86-64 Windows / ARM64 macOS + a wasm32 compile) |
 | Public repo | main published, wiki mirrored |
 
 ## Sequencing principle
@@ -21,7 +22,7 @@ contracts gate almost everything downstream, and one research question can inval
 subsystem. So the order is
 
 ```
-SPEC/OQ resolution  →  spikes S1–S9  →  contracts/ frozen  →  P0 harness  →  P1 core loop
+SPEC/OQ resolution  →  spikes S1–S10  →  contracts/ frozen  →  P0 harness  →  P1 core loop
    (doc 13)             (below)          (doc 12)              (doc 12)         (docs 02–09)
 ```
 
@@ -32,14 +33,14 @@ the open questions get answered, so they are the only thing writable while quest
 
 | ID | Artifact | Blocked by |
 |----|----------|-----------|
-| A-01 | `contracts/coords.rs` — `GlobalVoxelPos`, `RegionKey`, `LocalOffset`, `SlabKey`, octree key derivation | SPEC-01/03/06 |
+| A-01 | `contracts/coords.rs` — `GlobalVoxelPos`, `RegionKey`, `LocalOffset`, `SlabKey`, `SectorKey`, `AabbI64`, octree key derivation | SPEC-01/03/06 + **SPEC-09** |
 | A-02 | `contracts/ledger-api.wit` — frozen v1 host surface | OQ-34, ADR-013 |
-| A-03 | delta record layout — packed `u64`, region-slot table, epoch header | SPEC-03, gate P1.1 |
+| A-03 | delta record layout — packed `u64`, region-slot table, epoch header | SPEC-03 + **SPEC-09**, gate P1.1 |
 | A-04 | macro field schema + rule library interfaces | OQ-01, OQ-08 |
-| A-05 | event tag registry (enumerated, versioned) | OQ-08, gate G1 |
+| A-05 | event tag registry (enumerated, versioned) | OQ-08, gate SM1 / spike S7 |
 | A-06 | circuit graph IR + stateful node interface | OQ-02 |
 | A-07 | SDF node grammar schema (`.fbs` + interpreter signature) | ADR-012 |
-| A-08 | `ActionTx` wire layout | SPEC-03, doc 10 |
+| A-08 | `ActionTx` wire layout | SPEC-03 + **SPEC-09**, doc 10 |
 | A-09 | error taxonomy + determinism violation codes | doc 12 |
 
 ## Spikes (throwaway, timeboxed)
@@ -52,30 +53,88 @@ the open questions get answered, so they are the only thing writable while quest
 | S4 | FlatBuffers → GPU zero-copy upload actually work? | doc 09 |
 | S5 | wasmtime + WIT determinism across Rust/TS/Python? | doc 08 |
 | S6 | Headless WGSL validation harness in CI | doc 12, ADR-003 |
-| **S7** | **Can macro causality propagate — dam in region A dries region B without loading B?** | doc 05 — **the highest-risk spike** |
+| **S7** | **Can macro causality propagate — dam in region A dries region B without loading B?** | doc 05, gate SM1 — **the highest-risk spike** |
 | S8 | Do the jump methods work — closed forms / matrix exponentiation over Δt? | ADR-005, OQ-09 |
-| S9 | What does `wgpu` cost versus raw WebGPU on our pipeline? | ADR-026, OQ-26 |
+| S9 | What does `wgpu` cost versus raw WebGPU on our pipeline? | ADR-003, ADR-026, OQ-26 |
+| **S10** | **What actually invalidates a compiled circuit graph — whole component, or dirty subgraph?** (a real build, 10⁴ nodes, lever flipped, recompiled in measurable time, with the granularity reported) | SPEC-07, OQ-22, doc 06 gates E1/E4 |
 
-**S7 is the one that can invalidate the architecture. Budget it first, not last.**
+**S7 is the one that can invalidate the architecture. Budget it first, not last.** S1, S2 and S10 are
+the three that can invalidate a *cost model*, and every "instantaneous" claim in docs 03–06 is a cost
+model.
 
 ## Phases
 
 - **Phase 0 — Foundations:** workspace, `contracts/` from A-01…A-09, CI (`cargo test`,
-  `clippy -D warnings`, `fmt --check`, `cargo deny`, headless shader check), coordinate property
-  tests on three targets, camera-relative f32 demo with no jitter at `x = 10⁹`, working hot-reload
-  loop. **Exit:** two agents could implement against the frozen contracts without talking.
+  `clippy -D warnings`, `fmt --check`, `cargo deny`, the S6 headless shader check), coordinate
+  property tests (gates C1/C2/C3) passing on the three **architectures** C2 names — x86-64, ARM64,
+  WASM — which is a smaller set than the four **targets** of the determinism suite below, and the
+  camera-relative f32 demo: no precision jitter at `x = 10⁹`. That demo **is** gate C4's run —
+  camera-space error ≤ 1 f32 ulp at the declared render radius (doc 02 shows "< 1e-4" is unreachable
+  at 4096, so radius and epsilon are declared together, not assumed) — plus a working hot-reload
+  loop.
+  **Exit:** the P0 pipeline works on a real change, and two agents could implement against the
+  frozen contracts without talking.
 - **Phase 1 — Engine runtime (domain-agnostic):** ledger & slabs (P1.1–P1.6), renderer (R1–R5),
   macro sim (SM1–SM6, needs S7 ✅), circuits (E1–E6, needs OQ-02 ✅), physics/audio/animation
   (PH1–DE1), WASM host (W1–W5), asset compiler (AS1–AS5).
   **Exit / pitch demo:** a booting engine, a rendered procedural scene, an edit that persists, and
-  one deterministic hash matching across three targets.
+  one deterministic hash matching across all four determinism targets (gate P1.5).
 - **Phase 1.5 — Multiplayer** (deferred, ADR-004): `ActionTx` broadcast, prediction/rollback, epoch
   root exchange, bisection repair, one topology chosen (M1–M7). Not before every Phase 1 gate is green.
+  **Naming hazard:** "Phase 1.5" (this multiplayer stage) and "gate P1.5" (the determinism gate in
+  doc 03, run during Phase 1) collide by accident; neither id is renumbered, so prose should say
+  "the P1.5 determinism gate" and "the multiplayer phase".
 - **Phase 2 — The game ("Project Genesis"):** content only, through the public API — the official
   game is Mod #1. Vertical slice (one biome, one mob, one tool, one craft, one weather effect) →
   content expansion → ecosystem & events → low-end/browser optimization and prompt-to-mod packaging.
 
-49 validation gates are defined across the subsystem docs; a milestone is met when its gates pass.
+### Phase 0 status — 2026-10-11
+
+Measured locally (x86-64 Windows) and on CI run `38124937828` (x86-64 Linux, x86-64 Windows,
+ARM64 macOS), both at `rustc 1.92.0`. Six jobs green: three gate jobs, the `wasm32-unknown-unknown`
+build, `cargo-deny`, docs integrity.
+
+| Evidence | Result |
+|----------|--------|
+| `cargo fmt --check`, `clippy --all-targets -D warnings` | clean |
+| `cargo test` | `4 passed` (A-09 taxonomy) + `11 passed` (C1–C4 gates, SPEC-01 masking, contract↔spec mirror) — **the same on all three runners** |
+| Gate C2 | the six `u64` lattice digests print **bit-identical on x86-64 and ARM64**; pinned in `crates/coords/tests/gates.rs` |
+| Gate C4 | `max \|f32 − exact\| = 0` at radii 512 / 2048 / 4096 on every runner; casting globals first collapses 4032 of 4096 positions at `10⁹` |
+| Doc integrity | `18 files, 221 local links, 44 OQ + 9 SPEC + 29 ADR + 9 artifacts + 10 spikes` → no findings |
+
+**In the tree:** A-01 `contracts/coords.rs` and A-09 `contracts/errors.rs`, both under explicit
+**DRAFT** headers. A-01 is not frozen — that waits on [SPEC-09](Open-questions), whose proposed
+resolution is [ADR-029](Decision-log) and is still unsigned.
+
+**Still unmet (rest of the Phase 0 exit):** the S6 headless shader check has no CI job (no WGSL
+exists to compile, [OQ-41](Open-questions)); the dev-profile hot-reload loop needs `assetc`
+(Phase 1); WASM is compiled but never executed, so C2 covers x86-64 + ARM64 execution and WASM
+compilation only; A-02…A-08 are unwritten.
+
+49 validation gates are defined across the subsystem docs, in families **C** (02), **P1** (03),
+**R** (04), **SM** (05), **E** (06), **PH/AU/AN/DE** (07), **W** (08), **AS** (09) and **M** (10);
+a milestone is met when its gates pass.
+
+## The Bitwise Determinism Suite
+
+The name AGENTS.md §4 and ADR-017 cite as the acceptance test for anything another machine must
+see. It is not a new test framework — it groups gates that already exist, and this table adds no new
+gate:
+
+| Part | What it proves | Where it runs |
+|------|----------------|---------------|
+| C2 | identical hashes for the same `(seed, pos)` on x86-64 / ARM64 / WASM | doc 02, Phase 0 |
+| C3 | no precision jitter at `x = 10⁹` (Far Lands regression) | doc 02, Phase 0 |
+| C4 | camera-space error ≤ 1 f32 ulp at the declared render radius | doc 02, Phase 0 demo |
+| P1.5 | byte-identical epoch roots for one seed + transaction sequence on **N2600 / RTX 3060 / Linux-Mesa / M1-browser** | doc 03, produced by spike S3 |
+| W1–W3 | Rust / TypeScript / Python mods over the same WIT surface agree bit-for-bit | doc 08, produced by spike S5 |
+
+**Explicitly not in the suite:** gate R4 (frame hash across `wgpu` backends) is *informational* — a
+renderer output is not state, and promoting it to a gate would silently re-adopt the
+GPU-authoritative model ADR-017 rejects (doc 04). A frame hash is worth pasting as a diagnostic,
+never as proof of correctness.
+
+A feature that produces a value other machines must see is not done until its row here passes.
 
 ## Timeline honesty
 

@@ -4,7 +4,7 @@ Condensed from [`docs/00-vision.md`](https://github.com/UnitBuilds-CC/Merkles-Wo
 
 ## Pillars
 
-1. **Simulation ⊥ rendering.** *"Simulation is cheap, rendered simulation is expensive — hence
+1. **Simulation ⊥ rendering.** *"Simulation is cheap, rendered simulation is expensive. Hence
    separating the two allows for depth and performance."* Off-screen reality is lightweight state
    math; the GPU projects only the observed slice.
 2. **Causality is an observation.** An unobserved river is an equation in time. Arrive at tick 100
@@ -46,7 +46,11 @@ while you weren't looking, and it can prove it aged the same way for everyone el
 ## Honest blind spot
 
 The source conversation is an *architecture* dialogue. It contains no gameplay design, no art
-direction, no UI, no lighting model, no save-file format, no performance budget and no licensing
-position. Those are logged as `[gap]` items rather than invented — see
+direction, no UI, no lighting model, no save-file format, no **minimum-spec** performance budget
+(it aspires to "60+ FPS" but names no GPU, no resolution and no per-pass frame allocation — that is
+OQ-39) and no licensing position. The budget in docs/04 is **ours**, not the source's: geometry
+≤ 8 ms + shading ≤ 4 ms + culling ≤ 1 ms + upload ≤ 1 ms = **14 ms committed, 2.7 ms headroom**
+against a 16.7 ms frame at 1080p/60 — provisional until spike S1 measures a real frame-time curve.
+The gap items are logged as `[gap]` items rather than invented — see
 [Open questions](Open-questions). **An engine is not a game**; OQ-04 (what do you actually *do*?)
 is a real risk to the project, not paperwork.

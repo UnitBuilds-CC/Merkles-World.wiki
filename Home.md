@@ -7,10 +7,13 @@ written by LLM agents or modders, never modelled or textured.
 
 **No 3D modelling. No textures. No mesh pipeline. No per-tick chunk simulation.**
 
-> **Status: specification only.** The architecture is fully written down and internally
-> consistent; not a line of engine code exists yet. Eight internal contradictions (seven still
-> open) and 43 open questions are tracked as the gate to implementation — see
-> [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
+> **Status: Phase 0 in progress.** The architecture is fully written down, and its internal
+> contradictions are catalogued rather than hidden: nine registered SPEC conflicts (1 locked,
+> 6 proposals, 2 open — SPEC-09 still blocks freezing the coordinate and delta-record contracts)
+> plus 44 open questions. The first code has landed: a cargo workspace, the `contracts/` surface
+> (A-01 coordinates, A-09 error taxonomy — both **DRAFT**) and `crates/coords`, with gates C1–C4 as
+> real tests that run on three architectures in CI. There is still no engine runtime; that is
+> Phase 1. See [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
 
 ## The two-phase plan
 
@@ -39,8 +42,8 @@ written by LLM agents or modders, never modelled or textured.
 |------|----------|
 | [Vision & pillars](Vision-&-pillars) | Why the project exists; what was learned from Minecraft's rise |
 | [Architecture](Architecture) | Layer map, data lifecycle, core equations, invariants |
-| [Roadmap & status](Roadmap-and-status) | Phases, spikes, blocking artifacts, gate list, honest timeline position |
-| [Decision log](Decision-log) | 28 ADRs, one line each |
+| [Roadmap & status](Roadmap-and-status) | Phases, spikes, blocking artifacts, the Bitwise Determinism Suite, honest timeline position |
+| [Decision log](Decision-log) | 29 ADRs, one line each |
 | [Open questions](Open-questions) | SPEC conflicts + the OQ register + unmeasured claims |
 | [Glossary](Glossary) | Terms, symbols, abbreviations |
 

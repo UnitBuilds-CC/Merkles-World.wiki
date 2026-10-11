@@ -58,12 +58,19 @@ The ledger records *what happened* as transactions and named event tags. The pro
 | view-time state | `BlockState = f(Position, CurrentTick) ⊕ PlayerDelta` |
 | rendered state | `Final = S_base ⊕ M_local` |
 | epoch commit | `S_new = S_old ⊕ M_local`, then `M_local = ∅` |
-| render pass | `VoxelOutput = ComputeShader(XYZ, MerkleRoot_N) ⊕ LocalDelta` |
+| render pass | `pixels = Render(SlabState(FrustumSlabs), C_global)` — state arrives by buffer, the shader only projects it |
 | clock circuit | `state(t) = ⌊(t + φ)·ω⌋ mod 2` |
 | factory output | `items = ∫[t_start → t_sleep] ProductionRate(t) dt` |
 | epoch proof | `EpochHash = MerkleHash(BaseGenesisRoot ⊕ CommittedSlabs)` |
 | surface normal | `N = ∇SDF(p)` (central differences, 6 evaluations) |
 | camera transform | `P_local = P_global − C_global` |
+
+**Note on the render-pass row.** The source wrote it as
+`VoxelOutput = ComputeShader(XYZ, MerkleRoot_N) ⊕ LocalDelta` — the GPU deriving voxel state from a
+Merkle root. That form is **rejected** (SPEC-02, ADR-017): `f(pos, epoch)` runs in deterministic
+Rust/WASM, because WGSL float math differs per adapter and two GPUs would produce two roots. The row
+above is the sanctioned reading; the original is kept here so the correction is visible rather than
+silent.
 
 ## Invariants
 
@@ -71,8 +78,9 @@ The ledger records *what happened* as transactions and named event tags. The pro
 2. **Simulation never reads the GPU** — gradients come from SDF source on CPU/WASM, not VRAM.
 3. **Hot path is allocation-free** — pre-reserved slab slots only.
 4. **Runtime parses nothing** — FlatBuffers / static WASM memory.
-5. **Deterministic or not shipped** — integer math on the state path; shader math never feeds a
-   hash (ADR-017, the fix for the design's most dangerous inconsistency).
+5. **Deterministic or not shipped** — canonical state uses integers, fixed-point, or deterministic
+   WASM float ops whose result nothing hashes; nothing a hash depends on comes from a shader
+   (ADR-017, the fix for the design's most dangerous inconsistency).
 6. **The delta mask is the memory** — player changes survive in `M_local` or a committed epoch;
    untouched base land is regenerable and never treated as storage.
 7. **Epochs are total** — mid-epoch truth is always `base ⊕ pending`.
