@@ -724,6 +724,12 @@ exits non-zero so CI asserts instead of racing a poll.
 
 Not claimed: AS1's own clause ends at the GPU buffer, which needs a device and waits on OQ-51, and OQ-48
 still has no gate for any reload path. A passing state machine is not the gate.
+## Measured numbers now live in one manifest, checked from both ends
+
+The boot's whole-output digest was quoted in five places and went stale the moment its raster line grew to report the scene cull - CI measured a new value, the prose kept the old one, and nothing noticed. That is a documentation defect of exactly the kind the repo's verification rules are about, and it happened while someone was fixing evidence, which is the argument for a mechanism over attention.
+
+`docs/evidence.json` is that mechanism: one entry per measured number, recording the value, what it describes, which command measures it, which run first measured it, what it supersedes and which files must cite it. Two mechanical halves close it: `tools/check_docs.mjs` fails if a listed file stops containing the current value, or if a line cites a superseded digest without the current one beside it (there is deliberately no list of acceptable "history" words - a vocabulary rule can be satisfied by choosing a word, which is not a check), and the `roots in a browser` job fails if the digest it measures differs from the manifest. Both directions were proved before committing: the rule reproduced the drift immediately, and a planted stale citation is named on its line.
+
 ## AS2 becomes a gate: three machines, one digest per asset
 
 Doc 09 has always asked for "identical `.bin` assets from identical source on two machines (
