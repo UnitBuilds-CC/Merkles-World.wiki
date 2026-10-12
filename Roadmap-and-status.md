@@ -678,6 +678,7 @@ and associative with no rounding question, and unsafe under `subtract`, whose op
 - a `smooth union`'s children cannot move past its blend either, and a `plane` or `repeat` has no finite
 extent to sort on, so those forests come back unchanged and a test asserts each case rather than trusting
 the sort to behave.
+
 Still no gate moved: R1 and R2 are frame-time claims with no GPU, and no column here may be quoted as
 nanoseconds — work avoided has never been calibrated to time in this repository.
 
