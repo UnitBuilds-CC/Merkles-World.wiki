@@ -474,6 +474,41 @@ over-budget SDF, so **AS1-AS5 stay open**; A-02's binding is still the blocked s
 browser row. And the demo's second clause keeps its narrow wording - the scene is evaluated and marched
 on a CPU, not drawn: no WGSL, no BVH, no culling, so R1 and R2 remain unmeasured.
 
+## Spike S7 runs: latency is distance over ring, and cost is a curve, not a cliff
+
+docs/05 proposes the three-stage resolution model, then concedes it has not validated the hard part: *how
+does region B know its neighbour's water table without loading it?* — with the named failure that the ring
+may be too small (effects arrive late) or too large (commit cost explodes). Both halves are numbers, so
+`cargo run --release --example s7_propagation -p engine` made a 512-region river of `i32` water tables,
+dammed the source, and advanced a frontier that simulates only the disturbed width each commit.
+
+| ring | commits until the mouth (500 regions away) dries | region-ticks, as % of simulating the whole river |
+|---|---|---|
+| 1 | 501 | 57% |
+| 2 | 251 | 79% |
+| 4 | 126 | 89% |
+| 8 | 64 | 95% |
+
+Three conclusions, one of them against the document:
+
+- **the *without loading it* half holds.** Nothing beyond the frontier is touched, so a commit's cost is
+  bounded by the disturbed area, not by the world and not by the single edit that caused it;
+- **the *within one epoch* half does not, and that is the design rather than a defect.** Latency is
+  distance over ring — the dam → riverbed → wells chain this page describes, now with numbers attached;
+- **cost is a curve, not the warned-about cliff.** A wider ring spends 57% → 95% of whole-river work: it
+  buys latency by pulling the same work forward. OQ-01 should be argued against that curve rather than
+  against the warning.
+
+Two mistakes were caught by running the model rather than reading it: the first field used proportional
+evaporation and left the lower river dry at equilibrium, so four of five distances reported `never` — a
+region already dry cannot be seen to dry; and the commentary drafted before the table printed claimed the
+work barely changes, which the 1.65× column contradicted. The printed numbers replaced the sentence.
+
+What the spike cannot reach is SM1's other half, *identically for two clients*: that needs a hashed macro
+field, and A-04's schema and A-05's tag registry do not exist. So S7 stays open, narrowed from "can
+causality propagate at all" to "how much multi-epoch lag will we accept" — with the ring as the dial and
+the trade-off measured.
+
 ## The roots run inside a WASM engine, and the blocker we cited for it was a misreading
 
 docs/11 said, from the export-lint discovery until today: *"WASM is compiled but never executed… the
