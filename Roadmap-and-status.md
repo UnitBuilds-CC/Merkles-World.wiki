@@ -971,3 +971,31 @@ scene (children 0.2 apart under a strength of 1.5, never `k` apart anywhere the 
 it to avoid **nothing**, so a blanket skip fails as hard as a dead one. For doc 09, what an author gets is a
 proved skip *inside* each blend and no hierarchy *through* one. The boot's printed line did not move, so the
 published digest stays `c6c4ec046bec1260`.
+
+## The demo got a scene, and ADR-024 became visible in the shipped binary
+
+The boot's scene used to be one compact object. Its single enclosure was already tight, so the finding
+`cull_probe` published - one bound saturates the moment geometry spreads - was only ever visible in an
+example nobody runs. Commit `c04ad6e` gives the demo a scene: the hero (a rounded box unioned with a
+smooth-union pair) plus three spheres spread across the space, joined by plain unions. Eleven nodes, depth
+4, 348 asset bytes instead of 204 - and the descent, `assetc`'s median-split rebalance and the blend's
+k-aware skip arm now have something real to work on inside `cargo run -p engine`.
+
+What the boot prints is the disagreement the hierarchy exists to win:
+
+```
+scene raster     : 64x48 grid marched on a CPU - 605 of 3072 rays found surface, 241779 evaluations,
+                   241779 with the scene cull (one bound r 10.79, 0 of 3072 rays proved empty),
+                   177843 with the hierarchy descent (666 proved empty, root licence granted)
+```
+
+The single bound's radius grew from 2.10 to 10.79 and its proofs fell to **zero** - the line arrangement in
+miniature, arrived at in the demo rather than in a probe - while the bound hierarchy proves 666 rays empty
+and removes **26.4%** of the frame's charged steps, with all three frames asserted pixel- and depth-identical
+inside the binary. The hero's probe ray still lands at `t = 3.0070` after 8 evaluations, which is the
+invariant that says adding distant geometry did not move the near surface, and the hand-assembled
+cross-check grew to the same eleven nodes so the lowered field and an independent construction still agree.
+
+605 of 3072 rays find surface (was 590). Nothing hashed moved - epoch root, region list, slot table and the
+re-entered `REGION_0` are docs/03's published digests - and the boot's fourteen-line output hash retargets to
+`649eff38a5529b1b…` with the reason recorded in `docs/evidence.json`.
