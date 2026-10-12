@@ -1087,3 +1087,33 @@ were errors there and invisible here. The lesson in the hygiene memory is now "w
 boring construct a newer linter cannot flag", and the evidence-citation guard was retuned from
 per-line to per-file for the same reason: a check that produces thirty findings per retarget
 gets switched off, and a switched-off check guards nothing.
+
+## Region streaming landed on the CPU path, and it saved something different than expected
+
+`crates/render/src/stream.rs` (commit `3ab8557`) renders a world of regions: one compiled shape per region
+cell, placed at `cell * 4096` in gate C1's arithmetic, composed as the **minimum of their fields**. That
+composition is forced rather than chosen — A-07 has no translation node (`repeat` tiles at a fixed period,
+`mirror` reflects about zero), so two authored shapes in different cells cannot be one tree. Whether the
+grammar should grow an instance kind is **OQ-55**, filed as a contract decision with its cost attached: an
+interpreter arm, a validator rule, the WGSL twin's agreement, and the asset-graph question an instance
+implies.
+
+`examples/region_cost.rs` — now an informational CI step, so its asserts run on three architectures —
+corrected the assumption before it was published:
+
+| Regions in world | Planned | Charged evaluations | Bound checks | Frame changed |
+|---|---|---|---|---|
+| 1 | 1 | 1,248 | 3,072 | no |
+| 7 | 1 | 1,248 | 21,504 | no |
+| 21 | 1 | 1,248 | 64,512 | no |
+| 64 | 1 | 1,248 | 196,608 | no |
+
+**The march does not cost the world at all** — identical charged work and byte-identical frames from one
+region to sixty-four — because every region already carries a per-ray bound. What streaming removes is the
+**test**: one sphere check per region per ray, which is the term that scales with the size of the world
+rather than the screen. Three tests in `tests/stream.rs` hold the picture fixed: a single region at its own
+cell equals the single-tree renderer pixel for pixel, depth for depth and charge for charge; a region out of
+range is invisible whether or not it is planned, with the plan proven non-vacuous by a range that does reach
+it; a seven-cell world frames identically under a one-region plan. The per-ray region test grows by the
+marcher's hit tolerance for the reason the cull already does — a grazing ray is a hit to the march, and a
+skip that disagrees with the march is a missing pixel.
