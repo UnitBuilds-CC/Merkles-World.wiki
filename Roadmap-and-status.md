@@ -918,8 +918,22 @@ a smooth-union pair, it prints `root licence refused` next to two identical cull
 evaluations, 666 of 3072 rays proved empty either way). Measured, not read off the code.
 
 Two things follow. For the **asset pipeline**, blending is a frame-cost decision and not only a look
-decision, and nothing in the current grammar records that in the file. And the refusal may be
-over-cautious: a smooth union's enclosure is already grown by `k`, while the dip is bounded by `k/4`, so the
-inequality might hold against the *grown* bound after all. That is **OQ-54** — to be settled by the module's
-own lattice test (require `field(p) >= dist(p, grown enclosure)` at every sampled point, refuse where any
-point fails), never by reasoning, because the wrong answer is deleted geometry that looks like a render.
+decision, and nothing in the current grammar records that in the file.
+
+**The licence was then measured, and the refusal stands anyway.**
+`the_smooth_union_licence_is_measured_and_not_yet_relaxed` samples four scenes - two lone blends (k 0.4 and
+k 1.5), a plain union as the licensed control, and the boot's own union-over-blend shape - on a 41-cubed
+lattice at 0.25 spacing, plus dense 0.005 sweeps along the lines where `smin` dips hardest (the axis through
+both centres, and both waist lines). Every blended scene keeps `field >= distance to its grown enclosure`
+outside it, with a worst margin of **exactly +k**, zero violations larger than the render tolerance, and zero
+points inside the marcher's hit band lying outside the bound. The growth by `k` absorbs the `k/4` dip and
+leaves `k` over - so the refusal is not needed for containment on these scenes, and relaxing it is a one-line
+change worth the 443x above.
+
+It was not flipped, and the reason is written in the test. A lattice is not a proof, and the claim is about
+every point in space. And the *licensed* plain union itself reaches -0.000000 at its far corner - its bound is
+tight to `f32` rounding - which is why violations are counted relative to `surface` rather than against zero:
+a rounding-scale miss sits inside the band the marcher stops in anyway, so it cannot delete geometry.
+**OQ-54** now carries both options: derive the bound from the quadratic `smin` actually implemented (the same
+formula the WGSL twin's text guards pin) and relax with the derivation written down, or keep the refusal and
+tell authors plainly that blending costs the hierarchy.
