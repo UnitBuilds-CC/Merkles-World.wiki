@@ -837,3 +837,60 @@ not somebody's M1 MacBook. The harness pays for that with one more job — eight
 runner-level runs — and the leg's first attempt was red because the script slept two seconds and then
 asserted that a server it had not waited for was dead, which is the same lesson as gating on a browser's
 exit code, learned twice in one day.
+
+## Compaction is an implementation now, and it moved a gate question in the unexpected direction
+
+`crates/ledger/src/compact.rs` (commit `081137c`, with the lint fix `3c805b5`) is doc 03's bake as a data
+transform: `Edit { rank, record }`, `voxel_of` (drop the payload bits and the packed word *is* the
+position), `assign_ranks` for callers using append order, `compact` collapsing each voxel run to its
+greatest rank in place, `write_records` handing the survivors back. No allocator, no allocation, and the
+root preserved by construction — because the frozen A-10 shape hashes a voxel leaf over its payload alone
+and resolves duplicates at the leaf by greatest append, so a region root depends on which payload won and
+on nothing else about the list. Five tests in `tests/compaction.rs` assert that rather than argue it:
+digest equality, idempotence checked against the survivor *set* (a right-length answer with a duplicate and
+an omission would pass a length check), the winner following arrival order under three permutations, a
+duplicate-free region passing through untouched, and short buffers refusing in both directions.
+
+Then `examples/compaction_ratio.rs` measured it at spike S2's scale — 2,048 distinct voxels, 1 to 16 writes
+each, both of S2's arrangements — and the honest result has two halves. **Digests: identical in every row**
+(18,489 scattered, 4,096 clustered), so hashing is priced by distinct voxels and doc 03's `12N` was always a
+bound on leaves, not records; that was the first reading, "compaction is not a lever on the Merkle pass".
+**Wall time: not flat**, because the walk partitions its leaf slice per entry at each of twelve levels, so
+compaction recovers roughly 1.6x of a scattered pass and 2.7x of a clustered one *at 16 writes per voxel*,
+and nothing at 1-2. For the workload gate P1.3 was quoted at — a full slab of **distinct** scattered edits,
+where `live == records` and the transform is the identity — the option is still empty, and the floor it
+exposes is ~13 ms for 2,048 voxels against a sub-millisecond target. What compaction buys unconditionally is
+capacity: 16x fewer records in an arena, 16x fewer leaf-scratch entries in a commit, same root. That makes it
+a SPEC-06 and cold-tier instrument first, and it is why OQ-49's candidate list is now target, budget, scope —
+with frequency partial at best.
+
+## The descent is the third culling layer, and it is worth 443x on the rows one bound could not move
+
+The section above left the spread-scene rows at 0.0% of rays proved empty and said the next structure had to
+be more bounds rather than a better one. `SceneBounds::may_reach_subtree` (commit `61491cc`) is that: the
+same sphere question, asked of each child, stopping at any node the bound rule does not license — a smooth
+union (its field dips below its own bound), an unbounded kind, a counting table that must stay a baseline.
+Combinators contribute only the rule they actually grant: a hard union's zero set *is* the union of its
+children's, so either child reaching is enough; a subtract or intersect has a field at least its first
+operand's, so it inherits that operand's reach; a mirror duplicates surface into the reflected copy, so the
+descent stops there.
+
+The measured difference is not incremental. On exactly the rows where the single root bound proved **0.0%**
+of rays empty — 32 and 128 spheres along a line, both scatter arrangements — the descent proves **96 to
+98%**, and the 128-sphere line's charged evaluations fall from 287,112 to **648**, a factor of **443**, on a
+frame asserted byte-identical. That is ADR-024's hierarchy measured rather than asserted, and the first
+number in this repository that says what a BVH is worth instead of only that one is due.
+
+It also produced the bug this module's whole design exists to prevent, caught by the frame comparison and
+not by reading the arithmetic. The first version tested each sphere's bare radius. A grazing ray that passes
+within `surface` of a sphere yet *outside* it is a hit as far as the marcher is concerned — the march stops
+wherever `|field| < surface`, and a sphere's field is distance minus radius — so the 8-sphere cluster row
+disagreed with the unculled frame by one pixel and one hit. A skip is a claim about the marcher's tolerance,
+not about geometry, and every enclosure consulted for one is now grown by `surface`.
+
+The seeded variant — return the entry distance and start the march there instead of at the camera — was
+built, measured, and removed on purpose. It saved 8 march steps out of 85,508 on a mirror row while shifting
+4 to 12 pixels per frame by up to 3x `surface`: the hit *set* identical, the converged points not, because a
+trace starting later walks a different sequence of steps. Byte-identity is the instrument behind every
+number above and behind the three-architecture boot diff, so trading it for a saving two orders of magnitude
+smaller than the skip's own is a renderer policy decision, recorded as **OQ-53** rather than taken locally.

@@ -118,6 +118,29 @@ contract change with a migration note and an ADR, or the doc states that A-09 is
 each crate owns its error type — in which case the variants no crate can construct should be labelled
 host-side expectations instead of APIs. Flagged rather than decided: contracts/ is the Architect's file.)
 
+**OQ-53** (must a culled frame be **byte-identical** to the unculled one, or only identical within the
+march's own tolerance? `SceneBounds::may_reach_subtree` skips whole rays and leaves the bytes exactly as
+they were. The same descent could also hand back the entry distance and start the march there; that variant
+was built and measured — 8 march steps saved out of 85,508 on a mirror row, against 4 to 12 pixels per frame
+shifting by up to 3x `surface`, same hit set, different converged points, because a later start walks a
+different sequence of steps. Byte-identity is the instrument that makes every culling number believable (a
+too-small enclosure otherwise looks exactly like a correct render) and it is what the three-architecture
+boot diff compares, so the trade gives up a verification instrument to collect a saving two orders of
+magnitude smaller than the skip already won. A seeded march is still deterministic — this is not a
+determinism question, it is a renderer-policy one, and it should be settled before the GPU path where the
+empty approach is a real cost. Found by building the optimisation and measuring it, commit `61491cc`.)
+
+**OQ-49 addendum (2026-10-12, from the compaction work):** the "compaction frequency" candidate was
+measured rather than assumed, and it splits. `crates/ledger::compact` collapses records to one survivor per
+voxel and the Merkle pass computes the **same digest count in every row** at S2's scale (18,489 scattered,
+4,096 clustered) — hashing is priced by distinct voxels, so `12N` was always a bound on leaves — but the
+wall time is not flat, because the walk partitions its leaf slice per entry at each of twelve levels: ~1.6x
+recovered on a scattered region and ~2.7x on a clustered one at 16 writes per voxel, nothing at 1 or 2. For
+the case the gate quotes — a full slab of *distinct* edits, where compaction is the identity — the option is
+empty and the floor it exposes is ~13 ms against a sub-millisecond target. Compaction's unconditional win is
+capacity (16x fewer records, 16x fewer leaf-scratch entries, same root), which belongs to SPEC-06 and to
+P1.4's cold tier. Target, budget and scope remain the live candidates and the decision stays the owner's.
+
 ### Multiplayer & trust
 
 OQ-11 (mod signing and distribution — without it the sandbox promise is decorative),
