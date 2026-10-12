@@ -442,6 +442,14 @@ byte for byte. The first scene helper in that file failed honestly at authoring 
 `FLAG_IS_ROOT` on a child as well as the root, `validate` answered `RootCount(2)`, and three tests
 stopped instead of quietly rendering a picture two implementations would disagree about.
 
+The boot marches a grid of its own (`a2465dd`, step 6): 3,072 rays through the same loaded asset, reported
+as integers - 590 find surface, 243,008 evaluations charged, of which 238,272 (98.1%) belong to the rays
+that found nothing. Integers on purpose: the march and the normal use only add, multiply and `sqrt`, all
+exact under IEEE-754, so run `38250242415` prints that line byte-identically on x86-64 Linux, x86-64
+Windows and ARM64 macOS - the first whole-pixel-grid comparison this repository has made between machines.
+It is recorded as a diagnostic in both docs, beside the number rather than after it, because gate P1.5 is a
+claim about hashed state and none of this is hashed (ADR-017, gate R4).
+
 What it does not claim, printed in the example's own header and in the module's: **this is not R1.** No
 GPU, no WGSL interpreter, no BVH, no culling, no window, and a normal-mapped colour that is deliberately
 not a material model, because `material_eval`'s lighting half is OQ-10's open question and a pretty
