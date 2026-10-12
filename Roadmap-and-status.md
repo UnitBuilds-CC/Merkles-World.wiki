@@ -937,3 +937,37 @@ a rounding-scale miss sits inside the band the marcher stops in anyway, so it ca
 **OQ-54** now carries both options: derive the bound from the quadratic `smin` actually implemented (the same
 formula the WGSL twin's text guards pin) and relax with the derivation written down, or keep the refusal and
 tell authors plainly that blending costs the hierarchy.
+## OQ-54 closed: the licence was earned, the saving was an arm
+
+The two halves of the smooth-union question came apart under measurement.
+
+**(a) The licence was owed to a blend.** The sphere stored for a smooth union is grown by `k` while `smin`
+dips below `min` by at most `k/4`, so outside the grown sphere
+`field >= min(a,b) - k/4 >= D_cover - k/4 = D_grown + 3k/4`. `respects[NODE_SMOOTH_UNION]` is now
+`first_ok && second_ok` (commit `22986bb`) - and granting it changed cull_probe's blended rows by **nothing**,
+which retracts the claim published with the licence table that relaxing it was worth the 443x. A blend's zero
+set lies *between* its children, outside both child spheres, so no descent may decompose a blend: the grown
+cover sphere is the tightest statement a blend can make.
+
+**(b) The saving was an arm a blend can take.** `smin(a,b,k)` equals `min(a,b)` exactly when
+`h = max(0, 1 - |b-a|/k)` collapses to zero - once the children are `k` apart the blend has nothing left to
+add - so `eval_at` now skips a second child whose licensed bound exceeds `a + k` (commit `da0d470`). The
+comparison is **strict**: `a + k` in `f32` can sit a rounding step below the true separation, and
+`h^2 k/4` is then tiny but nonzero - an overestimate of the field is exactly what a sphere march cannot
+afford. And `k.max(0.0)`, because a non-positive strength makes `smin` a plain `min` and the threshold must
+then be the union arm's `a`.
+
+Blended node work avoided, on the four rows that read 0.0% before:
+
+| Blended (k 0.2) | Spheres | Visits unpruned | Visits pruned | Work avoided |
+|---|---|---|---|---|
+| cluster | 32 | 688,086 | 548,603 | 20.3% |
+| line | 32 | 1,277,892 | 820,930 | 35.8% |
+| cluster | 128 | 3,898,950 | 1,336,864 | **65.7%** |
+| line | 128 | 5,172,420 | 2,814,446 | **45.6%** |
+
+Frames byte-identical throughout. The belt is asymmetric on purpose: the new test also runs a tight-blend
+scene (children 0.2 apart under a strength of 1.5, never `k` apart anywhere the camera reaches) and requires
+it to avoid **nothing**, so a blanket skip fails as hard as a dead one. For doc 09, what an author gets is a
+proved skip *inside* each blend and no hierarchy *through* one. The boot's printed line did not move, so the
+published digest stays `c6c4ec046bec1260`.
