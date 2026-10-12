@@ -627,3 +627,27 @@ small ones multiplies the fixed part rather than removing it.
 
 P1.4 is still open, and says which half: correctness is enforced, cost is measured on three
 architectures, and **pop-in** remains a frame-time word that needs a renderer to be visible in.
+
+## The boot's roots now run inside a browser — and the blocker that was named for it was not one
+
+`a4c22a4`. The gate P1.5 note on this wiki said the M1-browser row "still needs a browser", and the
+reason on record was the export-lint decision: a page would have to call an exported function, and this
+workspace forbids writing one. Both halves of that reasoning were checked by building the thing instead
+of repeating it, and both fell.
+
+A WASI *command* module exports `_start` because the Rust runtime emits it, so a page needs no export
+from this repository — only the twelve host functions the module imports. `tools/wasi_shim.mjs` is that
+shim, and the refusals are its substance: `fd_read` answers EBADF and `path_open` answers ENOENT,
+because a shim that quietly opened files would be running a different program than the boot. Before any
+browser was involved, `tools/shim_parity.mjs` ran the module through that shim under bare V8 with no
+`node:wasi` at all and reproduced the native release boot byte for byte — the control that makes a
+browser result mean something, because without it a disagreement could always have been a bad shim.
+Then `tools/browser_parity_server.mjs` served the same two files from disk to a page, and the page's own
+`WebAssembly` API printed the same fourteen lines. **Three hosts, one SHA-256 over the whole output:
+`15c1e8af1b523d73…`** — native process, bare V8 plus shim, browser page.
+
+The limit is the finding, not a footnote: that browser was Chromium, whose WebAssembly is V8 again. So
+what closed is *browser as host* — page-level fetch, instantiate, memory growth through the shim, no
+Node anywhere — and what remains open is a different wasm **engine**, which is WebKit/JSC on the M1 the
+gate names. That is hardware this machine does not have, and the honest next sentence in docs/11 says so
+rather than rounding a Chromium result up to "browser target met".
