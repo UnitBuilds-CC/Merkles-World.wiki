@@ -485,7 +485,10 @@ runtime provides it, so the ban is never reached.
 The engine now builds for `wasm32-wasip1` (a 191 KB release module), runs in CI under Node's WASI via
 `tools/wasm_parity.mjs`, and its output is diffed against the native build's: **13 lines identical**,
 `EPOCH_0 91b97a52fc5137b5…`, the region list and the slot table among them — checked in debug and
-release before merging, green on main in run `38265695965`. The step refuses to be vacuous: an empty
+release before merging, green on main in run `38265695965`. It is a matrix job across all three runners
+now, and `38270620391` logs `parity ok on arm64` from the macOS runner and `parity ok on x86_64` from Linux
+and Windows — so the ARM in the gate's `M1-browser` row is covered by V8 on Apple Silicon: the instruction
+set, not the browser. The step refuses to be vacuous: an empty
 WASM output fails the job, because an empty diff between two empty files is a green check that means
 nothing.
 

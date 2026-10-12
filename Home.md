@@ -31,10 +31,11 @@ written by LLM agents or modders, never modelled or textured.
 > engine code start, with BLAKE3 the workspace's first external dependency. Still missing from the
 > pitch demo: a *drawn* scene (no WGSL, no GPU upload, no culling), macro simulation, compaction, and
 > gate P1.5's fourth **device** — a real browser on an M1. Running the roots *inside* a WASM engine
-> turned out not to need the export-lint decision after all: the engine builds for `wasm32-wasip1`,
-> runs under a WASI host in CI, and prints roots identical to the native build ("parity: 13 lines
-> identical", run `38264930229`), with no export and no `unsafe` written in this repository. That
-> decision stays open, and still governs mods exporting functions a host calls. See
+> turned out not to need the export-lint decision after all: the engine builds for `wasm32-wasip1` on
+> every CI architecture, runs under a WASI host, and prints roots identical to that runner's own native
+> build — `parity ok on arm64` and `parity ok on x86_64` twice, 13 lines identical each, run
+> `38270620391` — with no export and no `unsafe` written in this repository. That decision stays open, and
+> still governs mods exporting functions a host calls. See
 > [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
 
 ## The two-phase plan
