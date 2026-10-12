@@ -682,6 +682,20 @@ the sort to behave.
 Still no gate moved: R1 and R2 are frame-time claims with no GPU, and no column here may be quoted as
 nanoseconds — work avoided has never been calibrated to time in this repository.
 
+**A frame now belongs to the caller, which is what AS4's promise needed to be checkable at all.**
+`render_into`, `render_culled_into`, `render_bnb_into` and `render_bnb_with` draw into a `Frame` the
+caller keeps, and `Frame::prepare` clears and reserves without ever shrinking - so at a stable
+resolution the two buffers stop allocating after the first frame. `examples/allocation_audit.rs` prints
+that, and prints its own limit too: counting allocations would need a `#[global_allocator]`, which is an
+`unsafe impl`, which `unsafe_code = "forbid"` refuses - the same ban that decided how `assetc` writes its
+bytes. So the audit distinguishes what it measures (buffer capacity that does not move across renders)
+from what it reads off the code (the bound table: two vectors per call unless the caller hoists it, which
+is exactly why `render_bnb_with` exists). Six tests in `tests/frame_reuse.rs` hold the sharper point: a
+reused frame is the same picture at every entry point, and a shrinking viewport reuses the bigger
+buffers rather than freeing memory the next frame asks for again. AS4 is now half measured - the CPU side
+- and its upload half still waits on OQ-51 with every other device claim in this phase.
+
+
 ## Gate P1.4 has its directory — and its cost says what the tiering doc must answer
 
 Until `5a67cf3` the eviction paragraph in doc 03 was prose with no code behind it: nothing tiered,
