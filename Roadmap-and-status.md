@@ -612,7 +612,8 @@ Spike S1's reading in doc 04 guessed an early-out was worth up to about 3x. The 
 variable was wrong: the same structure saves everything on a compact scene and nothing on a spread one,
 at the same 88 hits, because a single bound grows until it contains the frustum and every ray is merely
 permitted. That is ADR-024's hierarchy converted from a promise into a requirement with a baseline - the
-Work saved column is what a BVH has to beat - and it arrived by building the weak version first rather
+Steps saved column is a floor a hierarchy has to beat, and the node-visit table further down is where it
+does - and it arrived by building the weak version first rather
 than by arguing about it.
 
 Ten tests in `crates/render/tests/cull.rs` carry correctness, all of it agreement: pixels, depth and hit
