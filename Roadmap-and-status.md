@@ -244,3 +244,31 @@ bytes. flatc is not a CI step yet; what CI enforces is that the two files still 
 What this does not unlock: `assetc` still does not exist, so nothing emits the format - AS1-AS5 stay
 open, and the distance from an authored tree to a drawn scene is still the WGSL interpreter, spike S6
 and the export-lint decision (task #14) that gates it.
+
+## The engine boots, and the gate table says what is met
+
+`cargo run -p engine` (2026-10-12, `7ff3200`/`9f68a4a` era) is the workspace's first binary. One
+process: three edits into a 64 KB slab, committed into an epoch root, read back through the ledger's
+read path, a four-node scene marched, and the slab reset in O(1). It asserts docs/03's published
+literals as it goes - `EPOCH_0 91b97a52…`, the region list, the slot table, the region root - which is
+why CI runs it on all three architectures as a check rather than a smoke test: a break anywhere in
+slab to commit to root to read surfaces as a mismatched digest.
+
+`crates/assetc` stage one lowers an authored `Shape` into those same A-07 records, deriving
+`subtree_len` instead of asserting it and refusing a bad axis, a NaN parameter, and a tree past the
+draft depth cap. It writes no bytes and reads no files yet, so AS1-AS5 stay open.
+
+docs/11 gained a gate-by-gate Phase 1 exit table with the evidence cited per row. Its summary, kept
+deliberately unflattering: **one of the demo's four clauses is true, one is true at the ledger level,
+two are not started** - there is a booting engine and a persistent edit, and there is no drawn scene
+and no four-device agreement.
+
+## The export ban is now an architectural question, not a style rule
+
+`unsafe_code = "forbid"` rejects a hand-written `#[no_mangle]`, which is AGENTS.md §5 working as
+intended. Building the `wit-bindgen` path anyway showed the generated code is rejected too -
+`export_name`, an `unsafe fn`, and an `unsafe block` all arrive from the macro. So gate P1.5's browser
+target and spike S6 wait on a policy decision (a scoped lint exception, an out-of-workspace ABI crate,
+or host-owned exports), not on missing effort. Three decisions now sit with the human: that one,
+OQ-49 (what gate P1.3 means now it is measured at 52 ms against a sub-ms target), and ADR-031's
+sign-off freezing A-07.
