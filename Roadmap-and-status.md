@@ -615,12 +615,34 @@ permitted. That is ADR-024's hierarchy converted from a promise into a requireme
 Work saved column is what a BVH has to beat - and it arrived by building the weak version first rather
 than by arguing about it.
 
-Seven tests in `crates/render/tests/cull.rs` carry correctness, all of it agreement: pixels, depth and hit
+Nine tests in `crates/render/tests/cull.rs` carry correctness, all of it agreement: pixels, depth and hit
 count identical to the unculled run with the saving exactly `skipped * max_steps`; interior points sampled
 from the evaluator and required to lie inside the claimed sphere, which makes the field the oracle instead
 of this module's arithmetic; and unbounded scenes skipping precisely zero rays while costing what they
 used to. They found no bug on the first pass, which doc 04 says plainly - their value is the next bound
 rule, not this one. R1 and R2 are untouched: these are counts of work avoided, never nanoseconds.
+
+**The per-node skips followed in the same unit, and the table above is why they read as a nothingburger.**
+`scene_bounds` builds one enclosure *per node* in a single reverse pre-order pass (children sit after their
+parent, so no recursion and no re-walk), and `sdf_eval_bnb` consults it inside the existing `eval_at` —
+one evaluator with an optional table, not a second implementation free to drift, which is the same
+argument the WGSL agreement suite exists for. A union's arm declines to evaluate its second child when
+that child's own bound is already farther than the value in hand.
+
+Two findings came out of that, and both are the useful kind. First, the precondition for a skip is not
+"the bound contains the surface" but **"the field is at least the distance to its own bound"** — a `min`
+preserves that, a `max` inherits it from the first operand (so `Subtract` and `Intersect` can be pruned
+below), a mirror keeps it, and `smin` **breaks it**, returning less than `min` by up to `k/4`, so no node
+under a smooth union may be skipped however far away its sphere is. That bit is computed structurally in
+the same pass and pinned by a test asserting the refusal.
+
+Second: the per-node column in the table equals the ray column on every row, and that is a fact about the
+instrument. `Stats::evaluations` counts **march steps**, and a skip inside a step changes no step count —
+the pruned path returns the identical distance, so the trajectory is bit-for-bit the same by construction.
+A hierarchy shortens each step rather than their number. So the structure is shipped, correct, and
+**unmeasured**, and the missing instrument has a name: a counter of primitive evaluations per frame.
+Quoting a saving for the per-node path before that counter exists would be exactly the kind of claim this
+repository has been correcting all week, so it is not quoted.
 
 ## Gate P1.4 has its directory — and its cost says what the tiering doc must answer
 
