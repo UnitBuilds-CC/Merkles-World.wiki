@@ -272,3 +272,26 @@ target and spike S6 wait on a policy decision (a scoped lint exception, an out-o
 or host-owned exports), not on missing effort. Three decisions now sit with the human: that one,
 OQ-49 (what gate P1.3 means now it is measured at 52 ms against a sub-ms target), and ADR-031's
 sign-off freezing A-07.
+
+## The boot is a check, and the transforms landed
+
+Two follow-ups from 2026-10-12, both CI-verified (`38236434430`, `38237235123`):
+
+- **`crates/engine/tests/boot_is_reproducible.rs`.** The engine's output is evidence, so it is now
+  enforced rather than observed: two spawns produce byte-identical stdout, the digests it prints are
+  the ones doc 03 publishes, and an all-zero digest is refused outright. A ledger change that silently
+  moves a root now fails from outside the crates that produce it, even if every in-crate test is
+  updated to match the new number - which is the point of checking published values rather than
+  internal ones.
+- **`crates/render` evaluates thirteen of A-07's fifteen kinds**, adding `Twist` and `Bend`. `Noise`
+  stays refused: it wants the integer lattice hash and OQ-45's payload meaning. Two details are the
+  substance rather than the code - `perpendicular(axis)`'s *ordering* is contract (a WGSL twin that
+  picked the other pair would evaluate a different linear map and disagree node-deep), and `Bend` is
+  documented as a shear with a chosen sign because the grammar fixes none. One test is the guard for
+  the first: a sphere centred on the twist axis cannot tell how far it turned, and swapping the pair
+  stops that being true.
+
+Honest about the two things these do not do: the reproducibility test can only spawn its own build
+profile, so the debug-versus-release equality stays a hand-measured note on gate P1.5's row; and an
+evaluated scene with thirteen kinds is still not a drawn one - no WGSL, no BVH, no culling, so R1 and
+R2 remain unmeasured and gate P1.5 still reports three architectures rather than its four devices.
