@@ -696,6 +696,27 @@ buffers rather than freeing memory the next frame asks for again. AS4 is now hal
 - and its upload half still waits on OQ-51 with every other device claim in this phase.
 
 
+## AS2 becomes a gate: three machines, one digest per asset
+
+Doc 09 has always asked for "identical `.bin` assets from identical source on two machines (
+deterministic serialization)" and nothing in the repository had ever compared two machines. CI has three,
+so each leg now compiles the same two fixtures, hashes the result, and a following job fails unless the
+digests form one identical pair set. `sphere.ron` alone would have been a weak witness - one node, four
+parameters - so `knot.ron` exists for this gate: twelve nodes five levels deep holding the values a
+parser is entitled to round differently (0.1, 0.3, -0.0, 1e7) and the union ordering the build-time
+normalisation derives from `f32` sort keys. `38305051150` prints `AS2 ok: 3 machines produced
+byte-identical assets from the same source`: `4f9da1a4...` and `52b85b4b...` on x86-64 Linux, x86-64
+Windows and ARM64 macOS.
+
+The gate needed two fixes and a test of its own, and both bugs were in the checking rather than the
+serialisation. `sha256sum` on Git Bash prefixes names with `*` where Linux and macOS print two spaces,
+so the first version was red across three machines whose assets matched - failing in the worst direction
+a gate can. And the guard loop was written `printf | while`, whose body runs in a subshell, so its
+`exit 1` aborted nothing: a truncated artifact would have passed. The comparison now works on normalised
+(hash, name) pairs inside a `for` loop, the failure message names the lists that disagree instead of
+blaming the assets, and `tools/check_as2_gate.sh` exercises the whole body against synthetic artifacts in
+three cases - agree (must pass), one machine diverging (must fail), truncated file (must fail) - as a
+step in the docs job, because a gate whose logic is untested is a decoration.
 ## Gate P1.4 has its directory — and its cost says what the tiering doc must answer
 
 Until `5a67cf3` the eviction paragraph in doc 03 was prose with no code behind it: nothing tiered,
