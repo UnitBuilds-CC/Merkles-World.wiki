@@ -164,7 +164,11 @@ native, shim-under-V8 and browser (`a4c22a4`), repeated on three architectures b
 `roots in a browser` job (`38283568760`). The three-way choice below still stands for what it was
 always about — a mod exporting functions the host calls — and what is left of gate P1.5 is a non-V8 wasm
 engine plus the named hardware: every browser reachable here and in CI is Chromium, so the engine under
-test was V8 each time, and WebKit/JSC on an M1 is a machine this repository cannot reach from here.
+test was V8 each time — until `tools/safari_parity.sh` drove the `safaridriver` that ships with macOS
+over plain HTTP WebDriver and pointed Apple-silicon Safari (WebKit/JSC, image `macos-26-arm64`) at the
+same page: run `38297963941` prints `OK Safari/JavaScriptCore produced the native digest`, the same
+`15c1e8af…`. So this row is back to being about one thing, the export decision for mods, and what is
+left of gate P1.5 is the three machines, not the engines.
 OQ-43 (public-release hygiene. **Licensing half decided 2026-10-11 — MIT OR Apache-2.0**
 (`LICENSE-MIT`, `LICENSE-APACHE`, `license` in `[workspace.package]`, and `cargo deny` now
 license-checks the workspace members instead of skipping them), so the "no one may legally use it"

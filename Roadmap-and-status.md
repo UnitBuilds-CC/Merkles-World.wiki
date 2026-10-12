@@ -753,8 +753,18 @@ on the machine that was supposed to be measuring the boot. So `importObject` der
 `stubs called: none` — and the job runs the V8 control before it is allowed to be interesting. A runner
 with no browser prints SKIP instead of quietly passing.
 
-The limit is the finding, not a footnote: every browser available here and in CI is Chromium, whose
-WebAssembly is V8 again. So what closed is *browser as host* — page-level fetch, instantiate, memory
-growth through the shim, no Node anywhere, repeated on x86-64 Linux, x86-64 Windows and ARM64 macOS —
-and what remains open is a different wasm **engine**, which is WebKit/JSC on the M1 the gate names. That is hardware this machine does not have, and the honest next sentence in docs/11 says so
-rather than rounding a Chromium result up to "browser target met".
+The limit that was written here at the time — "every browser available here and in CI is Chromium, so
+what closed is *browser as host* and what remains is a different wasm **engine**" — was correct and only
+lasted a few commits, because the engine turned out to be reachable too. `tools/safari_parity.sh` enables
+the `safaridriver` that ships with macOS, opens a WebDriver session with nothing but `curl`, points Safari
+at the same page and compares the digest the page reports. On the ARM64 runner (image `macos-26-arm64`)
+run `38297963941` prints `OK Safari/JavaScriptCore produced the native digest`, `15c1e8af1b523d73…` — the
+same bytes the native boot, the bare-V8 shim and the three Chromium legs agree on.
+
+So gate P1.5's determinism claim now rests on two independent WebAssembly implementations, WebKit/JSC and
+V8, on both x86-64 and ARM64, rather than on one implementation wearing four hats. What is still honestly
+open is the hardware: N2600, RTX 3060 and a Linux-Mesa machine, and the fact that a CI runner's Safari is
+not somebody's M1 MacBook. The harness pays for that with one more job — eight definitions, fourteen
+runner-level runs — and the leg's first attempt was red because the script slept two seconds and then
+asserted that a server it had not waited for was dead, which is the same lesson as gating on a browser's
+exit code, learned twice in one day.
