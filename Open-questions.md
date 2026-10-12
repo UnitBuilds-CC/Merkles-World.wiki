@@ -80,7 +80,9 @@ visibility**? The mechanism is specified — a local delta projects into `M_acti
 made, rollback is one store of the previous `u64` back into its slot — but P1.2 measures commit
 *throughput* and OQ-18 is multiplayer round-trip, so the one property that makes the world feel
 responsive is currently only prose. Its trigger moved 2026-10-12: `crates/ledger` computes region and
-epoch roots now, `crates/memory` appends records into slabs and `ledger::commit` roots them, but nothing projects a delta into `M_active` and there is no tiering, so the gate that names
+epoch roots now, `crates/memory` appends records into slabs and `ledger::commit` roots them, and
+`ledger::tier` is the residency directory the tiering table assumed — but nothing projects a delta into
+`M_active`, so the gate that names
 when an edit becomes visible — is still owed.) **OQ-49** (gate P1.3 asks for a Merkle pass over a full dirty slab array in `< 1 ms`. Spike S2 measured
 that in three parts, and the numbers moved as the code did: the O(N²) resolution pre-pass cost 46 ms per
 full slab and is gone — resolution now happens at the leaf — leaving **48.6–52 ms scattered / 5–7 ms
@@ -92,7 +94,12 @@ clustered 496 µs); batching across regions computes **more** digests rather tha
 and even flip sign on ARM64 macOS); and 1 to 16 slot-table rows commit in 4.10–4.43 ms, so the number of
 live regions is not the cost driver. So which moves: the sub-ms target, the slab budget, the compaction
 frequency, or the gate's scope? It also decides SPEC-06 from the other end, because an `N` that must shrink
-to a few hundred for a gate to hold stops being a capacity question.)
+to a few hundred for a gate to hold stops being a capacity question. **A second direction arrived
+2026-10-12, from the read side:** gate P1.4's re-entry costs the same pass — 68,524 digests for one
+slab-sized region, at least one 16.7 ms frame on every runner CI has — so whatever P1.3's answer is,
+P1.4 inherits it unless `M_cold` stores each region's root beside its records. A smaller `N` per epoch
+therefore helps the commit and does nothing for the restore, which is a thing the decision should know
+before it is made.)
 
 **OQ-50** (which world span does a voxel coordinate name - the unit cube `[x, x+1)`, or a cube centred on
 the integer? Doc 02 fixes the size and the region arithmetic but not the placement, and no other doc
@@ -100,6 +107,16 @@ does. Presentation-only: nothing hashes a voxel's position, so this is not a det
 the raster path, doc 07's collision and the future base terrain must agree, which is ADR-021's single
 coordinate authority doing its job. Found 2026-10-12 while wiring the demo's "an edit you can see"
 path, which cannot be built on a guess - so it is a question, not a TODO.)
+
+**OQ-52** (do A-09's error variants need payloads? `LedgerError::TierRestoreIncomplete` is fieldless, so
+the code that detects a failed restore cannot say *which* region failed. `ledger::tier` consequently
+returns `Option` and an `Admission` that carries a `RegionKey`, and `crates/memory` keeps a crate-local
+slab error by its own comment rather than adding a variant — i.e. two subsystems are already inventing
+error shapes because the frozen contract cannot express what their call sites hold. A-09 is the shared
+surface, so either its variants gain the identifiers (`RegionKey`, slab index, epoch index) as a proper
+contract change with a migration note and an ADR, or the doc states that A-09 is a **code band** only and
+each crate owns its error type — in which case the variants no crate can construct should be labelled
+host-side expectations instead of APIs. Flagged rather than decided: contracts/ is the Architect's file.)
 
 ### Multiplayer & trust
 

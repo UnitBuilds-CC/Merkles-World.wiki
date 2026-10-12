@@ -210,7 +210,10 @@ A-07 (`contracts/sdf.rs`, DRAFT, ADR-031 proposed) is the shape/material node gr
 
 Gate P1.7 was named in doc 03 for the half of OQ-47 that is testable today: a delta committed into epoch e is what the ledger reads back for that voxel, verified by rebuilding the read side and hashing it to the root the commit produced. The visibility half - an edit reaching M_active and drawn on the frame it was made - stays open with the renderer.
 
-What is still not done, plainly: there is no renderer, no macro simulation, no compaction, and gate P1.5 has agreed on one machine rather than its four. Spike S2 measured P1.2 met (57.2 M appends/sec, p99 200 ns) and P1.3 not met (52 ms per full scattered slab against a sub-ms target, ~35 ms of it raw BLAKE3), and which of target / budget / compaction frequency / scope moves is OQ-49, a decision rather than a measurement.
+What is still not done, plainly, as of this section (the later sections below move two of these): there is
+no renderer — a CPU raster now, still no GPU — no macro simulation, no compaction, and gate P1.5 had
+agreed on one machine rather than its four; it reports three architectures today, and still none of the
+named devices. Spike S2 measured P1.2 met (57.2 M appends/sec, p99 200 ns) and P1.3 not met (52 ms per full scattered slab against a sub-ms target, ~35 ms of it raw BLAKE3), and which of target / budget / compaction frequency / scope moves is OQ-49, a decision rather than a measurement. Gate P1.4 had no code at all then; it has a directory, tests and a measured cost now, and the section at the end of this page says what that cost implies.
 
 ## crates/render: the grammar, evaluated on the CPU
 
@@ -580,3 +583,47 @@ GPU, no WGSL interpreter, no BVH, no culling, no window, and a normal-mapped col
 not a material model, because `material_eval`'s lighting half is OQ-10's open question and a pretty
 picture is not a decision. Gate R1 and R2 stay unmeasured; what changed is that "renders a procedural
 scene" now has pixels behind it on the CPU, and the cost story has its first measured line.
+
+## Gate P1.4 has its directory — and its cost says what the tiering doc must answer
+
+Until `5a67cf3` the eviction paragraph in doc 03 was prose with no code behind it: nothing tiered,
+nothing evicted, and `TierRestoreIncomplete` was a variant with no producer. `crates/ledger::tier` is
+that code — a residency directory of caller-owned cells plus a `hot_capacity`, no allocator, no clock
+of its own (the caller drives `tick`, because `TickId` is consensus-relevant), and answers of
+`AlreadyHot / Restored / Evicted { evicted } / NoRoom`.
+
+Two things were design rather than typing:
+
+- **Two capacities, not one.** How many regions may be hot is a different number from how many the
+  table can *remember*. The first draft used one, so a third region could not be registered at all,
+  its eviction dropped its arena range, and re-entry had nothing to restore — P1.4 failing in exactly
+  the way the gate exists to catch, and failing quietly. Cold therefore means unreachable without a
+  restore pass, never forgotten.
+- **Everything is keyed on a digest.** `tests/residency.rs`'s eight tests do not assert that the same
+  records come back in some order; they re-root the restored range and require the region's pre-eviction
+  root, because that root is what a peer compares and what a save replays against. Ties break to the
+  lower cell index so a replayed walk evicts the same regions twice, and an unknown region restores as
+  `None` rather than as an empty range — "nobody edited here" must not be what a failed restore looks
+  like. `388b035` gave the round trip a caller: the engine boot demotes region 0, re-enters it, prints
+  the restored root, and that digest is docs/03's published `REGION_0`, pinned from outside the process
+  by `the_boot_brings_a_cold_region_back_as_the_root_it_left`.
+
+The cost half is the finding. `cargo run --release --example re_entry_cost -p ledger` re-roots a full
+slab-sized region: **68,524 digests**, which is spike S2's own published count for that many edits, and
+CI runs the step on all three architectures (`38279591441`) where the count repeats identically while
+the price per digest does not — 757 ns on ARM64 macOS, 486 on x86-64 Windows, 302 on x86-64 Linux, i.e.
+**51.9 / 33.3 / 20.7 ms for one region**. So re-entry is not a new problem; it is S2's hashing pass
+moved to a different moment, triggered by walking back instead of by closing an epoch. And on every
+runner the harness has, **a single region's restore is at least one of doc 04's 16.7 ms frames** — while
+a camera does not re-enter one region, it re-enters the ring around it.
+
+That closes off one design path by measurement rather than opinion: recompute-on-re-entry cannot fit the
+frame at any interaction radius. The lever left is whether `M_cold` stores each region's root beside its
+records — re-entry then costs a copy — which doc 03's tiering table does not currently say, and which is
+**OQ-49** arriving from the read side instead of the commit side. Per-edit time falling as regions fill
+(8.5 µs to 6.0 µs) is not a saving to chase: `ns per digest` is flat, and the drop is scattered leaves
+sharing upper paths — 94% then 69% of the `12N` bound — so splitting one large restore into several
+small ones multiplies the fixed part rather than removing it.
+
+P1.4 is still open, and says which half: correctness is enforced, cost is measured on three
+architectures, and **pop-in** remains a frame-time word that needs a renderer to be visible in.
