@@ -94,6 +94,13 @@ live regions is not the cost driver. So which moves: the sub-ms target, the slab
 frequency, or the gate's scope? It also decides SPEC-06 from the other end, because an `N` that must shrink
 to a few hundred for a gate to hold stops being a capacity question.)
 
+**OQ-50** (which world span does a voxel coordinate name - the unit cube `[x, x+1)`, or a cube centred on
+the integer? Doc 02 fixes the size and the region arithmetic but not the placement, and no other doc
+does. Presentation-only: nothing hashes a voxel's position, so this is not a determinism question. But
+the raster path, doc 07's collision and the future base terrain must agree, which is ADR-021's single
+coordinate authority doing its job. Found 2026-10-12 while wiring the demo's "an edit you can see"
+path, which cannot be built on a guess - so it is a question, not a TODO.)
+
 ### Multiplayer & trust
 
 OQ-11 (mod signing and distribution — without it the sandbox promise is decorative),

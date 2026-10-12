@@ -344,6 +344,27 @@ One CI lesson from the same commit, because it generalises: the `flatc` step fai
 assertion of mine while the file itself read back perfectly. When an assertion and an artefact
 disagree, check which one is lying before believing the failure.
 
+## The frame cost is steps x nodes, and a missing convention blocks "an edit you can see"
+
+`raster_probe` now grows only the tree on a fixed 96x72 frame, which answers the question a content
+budget has to ask: what does one more node cost? Almost nothing to the march itself - 659,801 steps for
+one node against 627,890 for 31, a 5% move - and linearly to the work inside each step, about 1.5 ns per
+extra node per step on this machine. So the budget law is `steps x nodes`, the two bindable levers are
+the step budget and the node count, and `MAX_TREE_DEPTH` is load-bearing rather than tidy. The
+nanoseconds are the noisy half of that table: two runs of one binary on one laptop put the one-node grid
+at 1.9 ms and 3.5 ms while the step counts repeated exactly, which is why doc 04 says a budget written
+in milliseconds is a claim about a laptop and one written in node-steps is portable.
+
+Trying to take the next step - making a persisted edit show up in the picture - found a gap instead of a
+task. Projecting an edited voxel into an A-07 cube needs to know which world span `GlobalVoxelPos`
+names: the unit cube `[x, x+1)`, or a cube centred on the integer. Doc 02 says a voxel is 1 unit and
+gate C1 pins `region*4096 + offset == pos`; neither says where the integer sits inside its own cube, and
+no other doc does. Nothing hashed depends on the answer, so it is not a determinism question - but the
+raster path, doc 07's collision and the eventual base terrain all have to agree, which is exactly what
+ADR-021's single coordinate authority exists to prevent. Inventing it in whichever subsystem asks first
+is the escalation case, so it is now **OQ-50**, flagged in doc 02's own unit table, and gate P1.7's row
+in the exit table names it as the reason the frame-visibility half has no code.
+
 ## Spike S2, part three: where the sub-millisecond line actually falls
 
 OQ-49 lists four things that could move for gate P1.3 - target, slab budget, compaction frequency, scope
