@@ -894,3 +894,32 @@ built, measured, and removed on purpose. It saved 8 march steps out of 85,508 on
 trace starting later walks a different sequence of steps. Byte-identity is the instrument behind every
 number above and behind the three-architecture boot diff, so trading it for a saving two orders of magnitude
 smaller than the skip's own is a renderer policy decision, recorded as **OQ-53** rather than taken locally.
+
+## What a blend costs: the culling licence is an authoring decision, now priced
+
+`cull_probe` runs the same scene twice — identical spheres, identical tree shape, identical camera — with
+every branch written as a `smooth union` (k 0.2) in one version and a plain `union` in the other:
+
+| 128 spheres | Branch kind | Rays skipped by the root bound | Rays skipped by the descent | Evals after the descent | Node work avoided |
+|---|---|---|---|---|---|
+| line | plain union | 0.0% | **97.1%** | 648 | 98.3% |
+| line | smooth union | 0.0% | **0.0%** | 287,128 | 0.0% |
+| cluster | plain union | 44.3% | **93.8%** | 1,656 | 97.5% |
+| cluster | smooth union | 32.8% | **32.8%** | 180,662 | 0.0% |
+
+A skip needs `field >= distance to the node's own bound`, and `smin` returns below `min` by up to `k/4`, so a
+blend poisons that precondition for as far up as it reaches — **one blended branch at the root costs the
+whole hierarchy, a factor of 443 on the line row**, and the per-node skip goes to zero with it. The frames
+stay byte-identical in every row, which is what makes this a price rather than a bug.
+
+The demo now says it out loud: the boot marches its grid a third way through the descent and prints the
+scene's own licence bit beside the counts, and because the boot's five-node scene unions a rounded box with
+a smooth-union pair, it prints `root licence refused` next to two identical culled counts (179072
+evaluations, 666 of 3072 rays proved empty either way). Measured, not read off the code.
+
+Two things follow. For the **asset pipeline**, blending is a frame-cost decision and not only a look
+decision, and nothing in the current grammar records that in the file. And the refusal may be
+over-cautious: a smooth union's enclosure is already grown by `k`, while the dip is bounded by `k/4`, so the
+inequality might hold against the *grown* bound after all. That is **OQ-54** — to be settled by the module's
+own lattice test (require `field(p) >= dist(p, grown enclosure)` at every sampled point, refuse where any
+point fails), never by reasoning, because the wrong answer is deleted geometry that looks like a render.
