@@ -599,7 +599,7 @@ module is testable at all: the property asserted is image equality, not speed.
 `cargo run --release --example cull_probe -p render` (now a CI step, since it prints only integers)
 costs a 64x48 grid at 96 steps per ray:
 
-| Arrangement | Spheres | Bound r | Evals plain | Evals culled | Work saved |
+| Arrangement | Spheres | Bound r | Steps plain | Steps after the ray cull | Steps saved |
 |---|---|---|---|---|---|
 | cluster | 1 | 0.40 | 294,544 | 16 | 100.0% |
 | cluster | 8 | 2.20 | 291,594 | 14,250 | 95.1% |
@@ -615,7 +615,7 @@ permitted. That is ADR-024's hierarchy converted from a promise into a requireme
 Work saved column is what a BVH has to beat - and it arrived by building the weak version first rather
 than by arguing about it.
 
-Nine tests in `crates/render/tests/cull.rs` carry correctness, all of it agreement: pixels, depth and hit
+Ten tests in `crates/render/tests/cull.rs` carry correctness, all of it agreement: pixels, depth and hit
 count identical to the unculled run with the saving exactly `skipped * max_steps`; interior points sampled
 from the evaluator and required to lie inside the claimed sphere, which makes the field the oracle instead
 of this module's arithmetic; and unbounded scenes skipping precisely zero rays while costing what they
@@ -636,13 +636,24 @@ below), a mirror keeps it, and `smin` **breaks it**, returning less than `min` b
 under a smooth union may be skipped however far away its sphere is. That bit is computed structurally in
 the same pass and pinned by a test asserting the refusal.
 
-Second: the per-node column in the table equals the ray column on every row, and that is a fact about the
-instrument. `Stats::evaluations` counts **march steps**, and a skip inside a step changes no step count —
-the pruned path returns the identical distance, so the trajectory is bit-for-bit the same by construction.
-A hierarchy shortens each step rather than their number. So the structure is shipped, correct, and
-**unmeasured**, and the missing instrument has a name: a counter of primitive evaluations per frame.
-Quoting a saving for the per-node path before that counter exists would be exactly the kind of claim this
-repository has been correcting all week, so it is not quoted.
+Second: the probe's first run reported the per-node layer as saving exactly nothing, and that was the
+instrument's fault rather than the structure's. `Stats::evaluations` counts **march steps**, and a skip
+inside a step changes no step count — the pruned path returns the identical distance, so the trajectory is
+bit-for-bit the same by construction (which is also the proof that skipping is safe). So `SceneBounds` now
+tallies **nodes entered**, `render_culled` counts without skipping and `render_bnb` skips: the same frame,
+the same steps, measured twice. `render` reports 0 in that field, because it has no table and will not
+print a number it did not measure.
+
+With the right unit the numbers appear. Where the single scene bound is worth **0.0%** — 32 and 128
+spheres laid along a line, one bound swallowing the frustum, 88 hits either way — the per-node layer
+avoids **38.2%** and **46.3%** of node visits; on the 128-sphere cluster it avoids **77.3%**, and the
+share grows with the count instead of decaying. The two layers are complementary rather than one
+replacing the other: on a compact scene the ray test still does most of the work, and on a spread one it
+does none while the per-node bounds do nearly half. ADR-024's `O(log N)` skip now has a measured floor to
+be priced against, and it is the `Nodes unpruned` column above.
+
+Still no gate moved: R1 and R2 are frame-time claims with no GPU, and no column here may be quoted as
+nanoseconds — work avoided has never been calibrated to time in this repository.
 
 ## Gate P1.4 has its directory — and its cost says what the tiering doc must answer
 
