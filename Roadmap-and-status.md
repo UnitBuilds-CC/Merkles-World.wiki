@@ -356,7 +356,7 @@ at 1.9 ms and 3.5 ms while the step counts repeated exactly. Then the sweep went
 separated cleanly: run `38254332031` prints **659,801 steps** for the one-node tree and **627,890** for the
 31-node one on x86-64 Linux, x86-64 Windows and ARM64 macOS identically - digit for digit on three
 machines, because a march step belongs to the field along the ray rather than to the tree or the hardware -
-while the timing half varied as timings do, `ns per node-step` landing between 0.41 and 1.62 depending on
+while the timing half varied as timings do, `ns per node-step` falling to 0.43-0.78 at 31 nodes against 1.58-1.62 at one, depending
 the runner. Hence doc 04's rule rather than preference: **bind node-steps, not milliseconds.** A budget in
 nanoseconds would be a claim about one machine, in a project that promises several.
 
