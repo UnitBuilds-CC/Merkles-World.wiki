@@ -155,13 +155,16 @@ unsafe; the engine builds for `wasm32-wasip1`, runs in CI under a WASI host, and
 build byte for byte (`38265695965` on main). **A second assumption in the same sentence fell the same
 day:** a browser has no WASI, so running the boot in a page was assumed to need a function the page
 calls — the export path, and therefore this decision. It needs a host shim instead:
-`tools/wasi_shim.mjs` supplies the twelve imported functions, `tools/shim_parity.mjs` proves that shim
+`tools/wasi_shim.mjs` supplies the host functions the module imports — derived from the module, after
+run `38282729718` taught that a remembered list breaks on whichever toolchain CI happens to use —
+`tools/shim_parity.mjs` proves that shim
 under bare V8 reproduces a native boot byte for byte, and `tools/browser_parity_server.mjs` has a page's
 own WebAssembly API print the same fourteen lines — one output SHA-256 (`15c1e8af1b523d73…`) across
-native, shim-under-V8 and browser (`a4c22a4`). The three-way choice below still stands for what it was
+native, shim-under-V8 and browser (`a4c22a4`), repeated on three architectures by CI's
+`roots in a browser` job (`38283568760`). The three-way choice below still stands for what it was
 always about — a mod exporting functions the host calls — and what is left of gate P1.5 is a non-V8 wasm
-engine plus the named hardware: the browser that ran was Chromium, so the engine under test was V8 a
-second time, and WebKit/JSC on an M1 is a machine this repository cannot reach from here.
+engine plus the named hardware: every browser reachable here and in CI is Chromium, so the engine under
+test was V8 each time, and WebKit/JSC on an M1 is a machine this repository cannot reach from here.
 OQ-43 (public-release hygiene. **Licensing half decided 2026-10-11 — MIT OR Apache-2.0**
 (`LICENSE-MIT`, `LICENSE-APACHE`, `license` in `[workspace.package]`, and `cargo deny` now
 license-checks the workspace members instead of skipping them), so the "no one may legally use it"

@@ -636,18 +636,27 @@ workspace forbids writing one. Both halves of that reasoning were checked by bui
 of repeating it, and both fell.
 
 A WASI *command* module exports `_start` because the Rust runtime emits it, so a page needs no export
-from this repository — only the twelve host functions the module imports. `tools/wasi_shim.mjs` is that
-shim, and the refusals are its substance: `fd_read` answers EBADF and `path_open` answers ENOENT,
-because a shim that quietly opened files would be running a different program than the boot. Before any
-browser was involved, `tools/shim_parity.mjs` ran the module through that shim under bare V8 with no
+from this repository — only the host functions the module imports. `tools/wasi_shim.mjs` is that shim,
+and the refusals are its substance: `fd_read` answers EBADF and `path_open` answers ENOENT, because a
+shim that quietly opened files would be running a different program than the boot. Before any browser
+was involved, `tools/shim_parity.mjs` ran the module through that shim under bare V8 with no
 `node:wasi` at all and reproduced the native release boot byte for byte — the control that makes a
 browser result mean something, because without it a disagreement could always have been a bad shim.
 Then `tools/browser_parity_server.mjs` served the same two files from disk to a page, and the page's own
 `WebAssembly` API printed the same fourteen lines. **Three hosts, one SHA-256 over the whole output:
 `15c1e8af1b523d73…`** — native process, bare V8 plus shim, browser page.
 
-The limit is the finding, not a footnote: that browser was Chromium, whose WebAssembly is V8 again. So
-what closed is *browser as host* — page-level fetch, instantiate, memory growth through the shim, no
-Node anywhere — and what remains open is a different wasm **engine**, which is WebKit/JSC on the M1 the
-gate names. That is hardware this machine does not have, and the honest next sentence in docs/11 says so
+That pair is a CI job now (`roots in a browser`, on all three architectures, green at `38283568760`),
+and getting there produced a lesson worth keeping: the first version of the shim *remembered* the twelve
+imports a local build asked for, CI's toolchain built a module importing a thirteenth
+(`fd_fdstat_get`), and run `38282729718` failed all three legs on a `LinkError`. The harness was broken
+on the machine that was supposed to be measuring the boot. So `importObject` derives the set from
+`WebAssembly.Module.imports` and records every name it had to refuse rather than implement — CI prints
+`stubs called: none` — and the job runs the V8 control before it is allowed to be interesting. A runner
+with no browser prints SKIP instead of quietly passing.
+
+The limit is the finding, not a footnote: every browser available here and in CI is Chromium, whose
+WebAssembly is V8 again. So what closed is *browser as host* — page-level fetch, instantiate, memory
+growth through the shim, no Node anywhere, repeated on x86-64 Linux, x86-64 Windows and ARM64 macOS —
+and what remains open is a different wasm **engine**, which is WebKit/JSC on the M1 the gate names. That is hardware this machine does not have, and the honest next sentence in docs/11 says so
 rather than rounding a Chromium result up to "browser target met".
