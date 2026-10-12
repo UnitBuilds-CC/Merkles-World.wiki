@@ -131,6 +131,13 @@ OQ-41 (the agent harness itself: orchestration tool, worktree strategy, a CI run
 headless WebGPU, how prompts and contexts are versioned with the code). Phase 0 settled part of it —
 there is a workflow that runs the Rust, WASM-compile, dependency and doc-integrity gates — but the
 headless-WebGPU runner is still undecided, so spike S6 has no CI job,
+**Corrected 2026-10-12, against this row's own earlier claim:** that running the ledger's roots in WASM
+waits on the export-lint decision, because a runner would have to be `wit-bindgen` output. It does not.
+A WASI *command* exports `_start` from the Rust runtime, so this repository writes no export and no
+unsafe; the engine builds for `wasm32-wasip1`, runs in CI under a WASI host, and matches the native
+build byte for byte (`38265695965` on main). The three-way choice below still stands for what it was
+always about — a mod exporting functions the host calls — and what is left of gate P1.5 is the named
+hardware, not the ability to execute in WASM.
 OQ-43 (public-release hygiene. **Licensing half decided 2026-10-11 — MIT OR Apache-2.0**
 (`LICENSE-MIT`, `LICENSE-APACHE`, `license` in `[workspace.package]`, and `cargo deny` now
 license-checks the workspace members instead of skipping them), so the "no one may legally use it"

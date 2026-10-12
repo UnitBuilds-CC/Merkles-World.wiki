@@ -474,6 +474,30 @@ over-budget SDF, so **AS1-AS5 stay open**; A-02's binding is still the blocked s
 browser row. And the demo's second clause keeps its narrow wording - the scene is evaluated and marched
 on a CPU, not drawn: no WGSL, no BVH, no culling, so R1 and R2 remain unmeasured.
 
+## The roots run inside a WASM engine, and the blocker we cited for it was a misreading
+
+docs/11 said, from the export-lint discovery until today: *"WASM is compiled but never executed… the
+runner has to be `wit-bindgen` output, which needs A-02."* Each half of that is true on its own —
+`unsafe_code = "forbid"` rejects a hand-written `#[no_mangle]`, and it rejects what `wit-bindgen`
+generates — and the conclusion did not follow. A **WASI command** exports `_start` because the Rust
+runtime provides it, so the ban is never reached.
+
+The engine now builds for `wasm32-wasip1` (a 191 KB release module), runs in CI under Node's WASI via
+`tools/wasm_parity.mjs`, and its output is diffed against the native build's: **13 lines identical**,
+`EPOCH_0 91b97a52fc5137b5…`, the region list and the slot table among them — checked in debug and
+release before merging, green on main in run `38265695965`. The step refuses to be vacuous: an empty
+WASM output fails the job, because an empty diff between two empty files is a green check that means
+nothing.
+
+What that buys gate P1.5 is a fourth **kind** of target — different code generation, a different
+target's runtime, a different machine model for function calls, agreeing on hashed state. What it does
+not buy is spike S3's fourth **device**: `M1-browser` means a browser on an M1, and this is V8's
+WebAssembly on the runner. Nor are the marched `f32` and raster counts in those same lines evidence of
+anything — they agree only because the march is add, multiply and `sqrt`, they are presentation, and
+ADR-017 keeps frame hashes informational by policy. OQ-41's export-lint decision stays open and stays
+relevant for mods exporting functions a host calls; it was simply never what stood between this
+repository and running its own roots in a WASM engine.
+
 ## The field becomes a picture, on a CPU, with a measured cost shape
 
 Everything in `crates/render` answered one ray at a time, while docs/04's budget table - naive, perfect
