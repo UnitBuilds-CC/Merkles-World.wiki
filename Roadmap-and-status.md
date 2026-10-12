@@ -102,7 +102,7 @@ A-03 and A-08; `38179998839` has A-10's contract; `38181630859` is the current `
 | Evidence | Result |
 |----------|--------|
 | `cargo fmt --check`, `clippy --all-targets -D warnings` | clean |
-| `cargo test` | `4 passed` (A-09 taxonomy) + `10 passed` (A-03 delta record: P1.1 round trip, ADR-029's field order, the slot table's first-touch order and its 65,536 ceiling, the doc↔contract mirror) + `7 passed` (A-08 `ActionTx`: wire tags, channel per kind, the A-03 seam, `SequenceId`'s total order, the doc 10 mirror) + `8 passed` (A-10 shape: node kinds, the eight octant orderings, the derived empty ladder, the list's odd item, the epoch root's field order, the doc 03 mirror) + `11 passed` (C1–C4 gates, SPEC-01 masking, contract↔spec mirror) + `11 passed` (`crates/ledger/tests/root_vectors.rs`: the 15 published digests, the 13 empty levels pairwise distinct, child order hand-built against octant 1 rather than 2 or 4, position-keyed roots, the payload mask, the slot-reassignment hazard, and `node_parts` agreeing with the contract's reference `preimage`) + `5 passed` (`crates/ledger/tests/commit_path.rs`: the pipeline reproducing `SLOT_TABLE`/`REGIONS`/`EVENTS_ONE`/`EPOCH_0` from raw records, last-write-wins and its order sensitivity, absent-row vs empty-row, short scratch refusing) + `7 passed` (`crates/ledger/tests/bisection.rs`: gate P1.6's bisection walk) + `5 passed` (`crates/ledger/tests/read_path.rs`: the read side reproducing the root the commit built, an untouched voxel reading absent rather than zero) + `7 passed` (`crates/ledger/tests/bisection.rs`: gate P1.6's walk, the named voxel is the one that changed, an absent side reads None, ranked duplicates are order-independent and unranked ones are not) + `3 passed` (`contracts/tests/sdf_grammar.rs`: artifact A-07's kind table and the 16-byte record round-trip) + `5 passed` (`crates/memory/tests/slab.rs`: one store per append, refusal at capacity, `O(1)` reset, both candidate budgets as arithmetic, a 1 MB slab filled and recycled) = **104 passed — the same on all three runners**. SPEC-01's *masked, never clamped* rule was checked by injecting a clamp into `DeltaRecord::new` and watching the roll test fail with `x: 4095` against `x: 0`; the vectors were checked by reversing the child iteration in `octant_branch`, which moved `REGION_0` from `97627e32…` to `d748c899…` and failed two tests — while `child_order_is_x_low_bit_at_every_level` **stayed green**, because it re-derives through the builder under test. Only a pinned literal catches a shape break |
+| `cargo test` | `4 passed` (A-09 taxonomy) + `10 passed` (A-03 delta record: P1.1 round trip, ADR-029's field order, the slot table's first-touch order and its 65,536 ceiling, the doc↔contract mirror) + `7 passed` (A-08 `ActionTx`: wire tags, channel per kind, the A-03 seam, `SequenceId`'s total order, the doc 10 mirror) + `8 passed` (A-10 shape: node kinds, the eight octant orderings, the derived empty ladder, the list's odd item, the epoch root's field order, the doc 03 mirror) + `11 passed` (C1–C4 gates, SPEC-01 masking, contract↔spec mirror) + `11 passed` (`crates/ledger/tests/root_vectors.rs`: the 15 published digests, the 13 empty levels pairwise distinct, child order hand-built against octant 1 rather than 2 or 4, position-keyed roots, the payload mask, the slot-reassignment hazard, and `node_parts` agreeing with the contract's reference `preimage`) + `5 passed` (`crates/ledger/tests/commit_path.rs`: the pipeline reproducing `SLOT_TABLE`/`REGIONS`/`EVENTS_ONE`/`EPOCH_0` from raw records, last-write-wins and its order sensitivity, absent-row vs empty-row, short scratch refusing) + `7 passed` (`crates/ledger/tests/bisection.rs`: gate P1.6's bisection walk) + `5 passed` (`crates/ledger/tests/read_path.rs`: the read side reproducing the root the commit built, an untouched voxel reading absent rather than zero) + `7 passed` (`crates/ledger/tests/bisection.rs`: gate P1.6's walk, the named voxel is the one that changed, an absent side reads None, ranked duplicates are order-independent and unranked ones are not) + `3 passed` (`contracts/tests/sdf_grammar.rs`: artifact A-07's kind table and the 16-byte record round-trip) + `5 passed` (`crates/memory/tests/slab.rs`: one store per append, refusal at capacity, `O(1)` reset, both candidate budgets as arithmetic, a 1 MB slab filled and recycled) = **109 passed, the same nineteen non-empty suites on all three runners** (run `38244520595`). The five tests since the 104 note are `crates/assetc/tests/asset_round_trip.rs` (4: the reader walking bytes `flatc` packed, a writer-reader round trip, and five malformed buffers refused) and one more case in `crates/engine/tests/boot_is_reproducible.rs` (booting from an asset file on disk). SPEC-01's *masked, never clamped* rule was checked by injecting a clamp into `DeltaRecord::new` and watching the roll test fail with `x: 4095` against `x: 0`; the vectors were checked by reversing the child iteration in `octant_branch`, which moved `REGION_0` from `97627e32…` to `d748c899…` and failed two tests — while `child_order_is_x_low_bit_at_every_level` **stayed green**, because it re-derives through the builder under test. Only a pinned literal catches a shape break |
 | Gate C2 | the six `u64` lattice digests print **bit-identical on x86-64 and ARM64** (`0xa4659597a9d8aeca` … `0x8e6da94e370cbc70`); pinned in `crates/coords/tests/gates.rs` |
 | A-10 root vectors | `cargo run --release --example root_vectors -p ledger` prints the fifteen digests of doc 03 § The published vectors, and all three runners print them **byte-identically**, `EPOCH_0 91b97a52fc5137b50ec64550a94220daab0ffe05575bac6dbfda825a9947cc61` included — the first epoch root three machines have agreed on here. Not yet gate P1.5: spike S3 names four particular devices, and the browser half needs a WASM runner (OQ-41), not merely a compile |
 | Gate C4 | `max \|f32 − exact\| = 0` at radii 512 / 2048 / 4096 on every runner; casting globals first collapses 4032 of 4096 positions at `10⁹` |
@@ -127,10 +127,12 @@ only place a preimage is built, `EmptyLadder` derives the thirteen absent-subtre
 `no_std` on purpose so the same code can root an epoch in a browser.
 
 **Still unmet (rest of the Phase 0 exit):** the S6 headless shader check has no CI job (no WGSL
-exists to compile, [OQ-41](Open-questions)); the dev-profile hot-reload loop needs `assetc`
-(Phase 1); WASM is compiled but never executed, so C2 covers x86-64 + ARM64 execution and WASM
-compilation only; **A-02/A-04/A-05/A-06/A-07 are unwritten** — they wait on their own open questions,
-while A-03 and A-08 are written but stay DRAFT until OQ-45/OQ-46 and SPEC-06 close. The **commit path landed the same
+exists to compile, [OQ-41](Open-questions)); the dev-profile loop is now two commands that work —
+`assetc shape.ron shape.bin` then `engine shape.bin` — and one that does not, a watch mode that reruns
+the first and hot-swaps the second; WASM is compiled but never executed, so C2 covers x86-64 + ARM64 execution and WASM
+compilation only; **A-04/A-05/A-06 have no file at all** and of the seven that do only A-01 and A-10 are
+frozen — A-02 (`ledger-api.wit`) and A-07 (`sdf.rs` + `sdf.fbs`) are written and machine-checked but
+stay DRAFT, as do A-03, A-08 and A-09. The **commit path landed the same
 day** (`crates/memory` appends records into slabs; `crates/ledger::commit` resolves last-write-wins and
 roots them, and its test reproduces `EPOCH_0` from raw `DeltaRecord`s), and spike S2 measured it:
 **P1.2 met** at 57.2 M appends/sec with p99 200 ns; **P1.3 not met** at 4.9 ms for the pass over one
@@ -341,3 +343,51 @@ red or changing policy quietly.
 One CI lesson from the same commit, because it generalises: the `flatc` step failed on a stale label
 assertion of mine while the file itself read back perfectly. When an assertion and an artefact
 disagree, check which one is lying before believing the failure.
+
+## The runtime reads the file: a reader, an oracle fixture, and an engine that boots from disk
+
+Three commits, one direction reversed. `assetc::reader::from_bytes` (`b4d4128`) was written against the
+opposite standard from the writer: it had to parse bytes this repository did not produce.
+`crates/assetc/tests/fixtures/probe_shape.flatc.bin` is the pinned `flatc 24.3.25`'s own output for the
+same JSON the CI job packs, committed because a test cannot run a compiler it does not have. That makes
+it the one place AGENTS.md section 8's ban on compiled `.bin` files is knowingly excepted, and the
+exception is the point - an oracle fixture is not a build artifact, and a reader validated only against
+its own writer can share a mistake while one fed a foreign implementation's bytes cannot.
+
+The fixture earned its keep before it was committed: the first draft read the `MLWS` identifier as the
+table's soffset, because a uoffset resolves relative to **its own** position and the root offset sits at
+byte 0. Field presence is read from the vtable rather than by position for the same reason a writer
+omits defaults - `grammar_version` equals its schema default in this asset and is therefore absent from
+the table entirely, so positional reading would hand back whatever bytes happened to follow. Five ways to
+corrupt a buffer are refused rather than guessed: too short, wrong identifier, a root offset past the
+end, a vtable that does not fit below its table, and a vtable advertising more slots than this schema
+has. The last refusal needed a hand-built buffer, since our writer places its vtable immediately before
+its table and can never reach six slots without tripping the bounds check first - a test that would have
+silently exercised a different branch than it claimed.
+
+Then the seam, in two steps. `crates/assetc/tests/cli.rs` (`b4d4128`) stopped asserting arithmetic about
+the CLI's output and started loading it: RON file in, `.bin` on disk, `reader::from_bytes`, `render::validate`,
+and a ray that marches the loaded unit sphere to `t = 3.0`. `engine <asset.bin>` (`19ff900`) made the same
+path the boot rather than the test: read the file, load it, validate it, march it. Pointed at the 97-byte
+asset the compiler wrote from `sphere.ron`, the boot prints `97 bytes read from target/sphere.bin (1
+nodes, 4 parameters, depth 1, grammar version 1, stamped "sphere.ron")` and marches to `t = 3.1964` - the
+surface computed outside the code under test. With no argument it still compiles its own five-node scene
+into a 204-byte asset and loads those bytes, so the default demo stays self-contained, and debug and
+release print the same twelve lines.
+
+Two habits worth naming, because both caught something the other check missed. The disk-boot assertion
+was falsified before it was trusted: writing `r = 2.0` into the asset moved the boot's answer to
+`2.1964` and the test failed with the expected meeting point in its message. And `cargo clippy
+--all-targets -D warnings` failed where `cargo test` passed, on `skip(1).next()` - the gate list in
+AGENTS.md exists because the checks see different things, not because they are redundant.
+
+Cross-architecture evidence arrived with it, free: runs `38243292729`, `38243836093` and `38244520595`
+are green on all seven jobs, and the last prints the same nineteen non-empty suite totals - 109 - on
+x86-64 Linux, x86-64 Windows and ARM64 macOS. That is the first time one asset buffer, packed by `flatc`
+on Linux, has been shown to parse into identical nodes, pool and label on three machines.
+
+Still open, and now honestly listed as open rather than as missing: a GPU upload of the loaded buffer, a
+watch or hot-reload mode, a versioned authoring schema (OQ-10), and compile-time rejection of an
+over-budget SDF, so **AS1-AS5 stay open**; A-02's binding is still the blocked step behind gate P1.5's
+browser row. And the demo's second clause keeps its narrow wording - the scene is evaluated and marched
+on a CPU, not drawn: no WGSL, no BVH, no culling, so R1 and R2 remain unmeasured.

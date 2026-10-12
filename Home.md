@@ -13,16 +13,25 @@ written by LLM agents or modders, never modelled or textured.
 > delta-record contracts, was closed on 2026-10-11 by [ADR-029](Decision-log)) plus 48 open
 > questions. The first code has landed: a cargo workspace, the `contracts/` surface
 > (A-01 coordinates and **A-10 tree shape — both frozen**, the latter on 2026-10-12 by
-> [ADR-030](Decision-log); plus A-03 delta record, A-08 `ActionTx` and A-09 error taxonomy, all three
-> still draft), `crates/coords`, **`crates/ledger` — the first crate with behaviour** (the BLAKE3 hasher
-> and the epoch commit path) and `crates/memory` (A3's slabs). Spike S2 has its first numbers: gate
-> P1.2 met, gate P1.3 not met, and the gap recorded as OQ-49.
-> **99 tests** are green — including a commit path that reproduces `EPOCH_0` from raw records — and gates C1–C4 run on three architectures in CI, where `EPOCH_0` still prints
-> byte-identically on x86-64 Linux, x86-64 Windows and ARM64 macOS. The repo is
+> [ADR-030](Decision-log); A-03 delta record, A-08 `ActionTx`, A-09 error taxonomy, A-02
+> `ledger-api.wit` and A-07's node grammar with its FlatBuffers envelope — all still draft),
+> `crates/coords`, **`crates/ledger` — the first crate with behaviour** (the BLAKE3 hasher, the epoch
+> commit path, the read path and gate P1.6's bisection), `crates/memory` (A3's slabs),
+> `crates/render` (a CPU reference for A-07 — thirteen of its fifteen kinds), `crates/assetc`
+> (authored shape → records → `ShapeAsset` bytes → a loaded tree, plus the `assetc` command) and
+> **`crates/engine` — a binary that boots**: slab into epoch root, the published vectors asserted, an
+> edit read back, and a compiled asset marched — loaded from bytes it made or from a file you point it
+> at, on a CPU. Spike S2 has its first numbers: gate P1.2 met, gate P1.3 not met, and the gap recorded
+> as OQ-49.
+> **109 tests** are green — the same nineteen suites on x86-64 Linux, x86-64 Windows and ARM64 macOS in
+> CI, where `EPOCH_0` still prints
+> byte-identically and one `flatc`-packed asset parses into the same nodes on all three. The repo is
 > licensed **MIT OR Apache-2.0**, and [ADR-026](Decision-log) (`wgpu`), [ADR-028](Decision-log)
 > (BLAKE3-256) and [ADR-030](Decision-log) (the tree shape) are signed off — the decisions that let
-> engine code start, with BLAKE3 the workspace's first external dependency. There is still no engine
-> runtime; that is Phase 1. See
+> engine code start, with BLAKE3 the workspace's first external dependency. Still missing from the
+> pitch demo: a *drawn* scene (no WGSL, no GPU upload, no culling), macro simulation, compaction, and
+> gate P1.5's fourth target — a WASM runtime, blocked behind A-02's binding and the workspace's
+> export-lint rule. See
 > [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
 
 ## The two-phase plan
