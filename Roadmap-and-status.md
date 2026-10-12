@@ -1029,3 +1029,31 @@ corners. The `full` row is honest about conservatism: a budget equal to the meas
 pixels undrawn, because those rays reserved the worst case and spent less. Seven tests pin the ceiling at
 nine levels, the byte-identity of everything a cut draws, monotonicity, tile-boundary prefixes and
 run-to-run equality; none of it is a frame time, and gate R1 still waits on a GPU.
+
+## The budget walk order, measured: same ceiling, 0% or 25% of the scene
+
+`render::raster::Scan` (commit `2f05c82`) makes the visit order an argument on the ceiling call:
+`TileMajor` (blocks of eight, top-left first — the documented default) or `CentreOut` (tiles sorted by
+integer squared distance from the frame's centre, ties by row then column, so the sequence is a total order
+that cannot depend on how a backend rounds a square root). `budget_probe` runs both at every ceiling on one
+scene, one bound, one march:
+
+| Ceiling | Tile-major: drawn / surface kept | Centre-out: drawn / surface kept |
+|---|---|---|
+| 1/16 | 203 / 0.0% | 352 / **25.0%** |
+| 1/8 | 322 / 0.0% | 789 / **59.0%** |
+| 1/4 | 673 / 0.0% | 1,147 / **72.6%** |
+| 1/2 | 1,511 / 36.4% | 1,840 / **97.0%** |
+| 3/4 | 2,573 / 100.0% | 2,389 / 100.0% |
+
+At a sixteenth of the frame's work, the order is the difference between an empty image and a quarter of the
+scene. Centre-out also buys *more* pixels for the same money at the low end, because it reaches the
+provably-empty tiles earlier and a skipped tile costs nothing to decide — which corrected an assumption the
+probe had been asserting: equal ceilings do **not** buy equal pixel counts, since tiles differ in cost. That
+is the finding, not a bug: a ceiling spends against the frame's composition, so the walk order is a content
+decision. Nine budget tests now include both orders drawing a prefix in their own order with every drawn
+pixel equal to the unbudgeted frame, and centre-out keeping strictly more surface at an equal ceiling.
+
+173 tests in 27 suites. Trunk note worth keeping: CI's clippy is 1.99 and the laptop's is 1.92, so a
+constant-size `chunks_exact_mut` that checked clean locally red-trunked three architectures on a lint that
+does not exist in the older toolchain — fixed in `2b91b29` by the boring construction.
