@@ -663,10 +663,21 @@ shape differs. Authored order lets the per-node bounds avoid 15.2% of visits at 
 decision, and the root bound tightens with it (r 138.0 to 84.7) because covering two spheres by
 midpoint-and-max is order-dependent too - a tree shape is looseness as well as traversal.
 
-So the next change belongs to assetc, not the marcher, and the scope matters: reordering children is
-safe exactly under a plain union, where min is commutative and associative with no rounding question, 
-and unsafe under subtract, whose operand order is its meaning. The task carries these numbers so the
-change is proposed against a measured gain rather than as tidiness.
+It was made in `b1cf3bd`: `assetc::order::rebalance` flattens a plain-union forest into a set, sorts it
+along the widest axis by each item's extent and rebuilds it balanced, and `lower` runs it before a node is
+emitted - so eight spheres authored as a chain reach the marcher as four levels over the same 15 nodes,
+and the compiler carries the gain instead of waiting for an author to know it. The equivalence is the test
+rather than a comment: a chain and a balanced tree of one set of spheres lower to identical nodes, params
+and depth, and the lowered field equals the minimum of those spheres computed inside the test at 288
+sample points - a check against arithmetic outside the code under test, not the implementation agreeing
+with itself. The engine boot printed the same asset bytes, the same `t = 3.0070` and the same 243,008
+evaluations afterwards, which is the same claim observed from the other end.
+
+So the scope matters: reordering children is safe exactly under a plain union, where `min` is commutative
+and associative with no rounding question, and unsafe under `subtract`, whose operand order is its meaning
+- a `smooth union`'s children cannot move past its blend either, and a `plane` or `repeat` has no finite
+extent to sort on, so those forests come back unchanged and a test asserts each case rather than trusting
+the sort to behave.
 Still no gate moved: R1 and R2 are frame-time claims with no GPU, and no column here may be quoted as
 nanoseconds — work avoided has never been calibrated to time in this repository.
 
