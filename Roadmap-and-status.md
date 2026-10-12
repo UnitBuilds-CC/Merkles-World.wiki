@@ -999,3 +999,33 @@ cross-check grew to the same eleven nodes so the lowered field and an independen
 605 of 3072 rays find surface (was 590). Nothing hashed moved - epoch root, region list, slot table and the
 re-entered `REGION_0` are docs/03's published digests - and the boot's fourteen-line output hash retargets to
 `649eff38a5529b1b…` with the reason recorded in `docs/evidence.json`.
+
+## The frame work budget: a ceiling that holds, and what it actually costs
+
+`render::raster::render_bnb_budget` (commit `731e66d`) draws as much of a grid as a stated number of
+**charged evaluations** pays for — the same unit `Stats::evaluations` reports, so a budget and the number it
+produced are comparable without a translation step. The decision is made against `max_steps + 1`, the worst a
+ray can cost, *before the ray starts*, which is what makes the ceiling a bound rather than an intention.
+Pixels past the cut carry `NOT_DRAWN_DEPTH`/`NOT_DRAWN_RGB` and `Stats::not_drawn` counts them: "never
+marched" and "marched and found nothing" are different facts.
+
+`examples/budget_probe.rs` — an informational CI step, integers only — prices the curve on a 64x48 grid
+where the unbounded hierarchy render costs 182,144 charged evaluations and finds surface on 1,000 of 3,072
+rays:
+
+| Budget | Pixels drawn | Undrawn | Surface kept |
+|---|---|---|---|
+| 1/16 | 203 | 2,869 | 0.0% |
+| 1/4 | 673 | 2,399 | 0.0% |
+| 1/2 | 1,511 | 1,561 | 36.4% |
+| 3/4 | 2,573 | 499 | **100.0%** |
+| full | 3,068 | 4 | 100.0% |
+
+The loss is not linear in pixels: a quarter of the work keeps nothing visible, because the walk is
+tile-major from the top left and the top-left tiles are sky, while a quarter *off* the ceiling drops 499
+pixels and every single hit survives. So a ceiling is a statement about the frame's composition, and the walk
+order is policy — the version a real renderer wants is centre-out, keeping the subject and sacrificing the
+corners. The `full` row is honest about conservatism: a budget equal to the measured total still leaves four
+pixels undrawn, because those rays reserved the worst case and spent less. Seven tests pin the ceiling at
+nine levels, the byte-identity of everything a cut draws, monotonicity, tile-boundary prefixes and
+run-to-run equality; none of it is a frame time, and gate R1 still waits on a GPU.
