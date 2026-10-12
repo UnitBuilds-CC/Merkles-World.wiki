@@ -352,8 +352,13 @@ one node against 627,890 for 31, a 5% move - and linearly to the work inside eac
 extra node per step on this machine. So the budget law is `steps x nodes`, the two bindable levers are
 the step budget and the node count, and `MAX_TREE_DEPTH` is load-bearing rather than tidy. The
 nanoseconds are the noisy half of that table: two runs of one binary on one laptop put the one-node grid
-at 1.9 ms and 3.5 ms while the step counts repeated exactly, which is why doc 04 says a budget written
-in milliseconds is a claim about a laptop and one written in node-steps is portable.
+at 1.9 ms and 3.5 ms while the step counts repeated exactly. Then the sweep went into CI, and the two halves
+separated cleanly: run `38254332031` prints **659,801 steps** for the one-node tree and **627,890** for the
+31-node one on x86-64 Linux, x86-64 Windows and ARM64 macOS identically - digit for digit on three
+machines, because a march step belongs to the field along the ray rather than to the tree or the hardware -
+while the timing half varied as timings do, `ns per node-step` landing between 0.41 and 1.62 depending on
+the runner. Hence doc 04's rule rather than preference: **bind node-steps, not milliseconds.** A budget in
+nanoseconds would be a claim about one machine, in a project that promises several.
 
 Trying to take the next step - making a persisted edit show up in the picture - found a gap instead of a
 task. Projecting an edited voxel into an A-07 cube needs to know which world span `GlobalVoxelPos`
