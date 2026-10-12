@@ -439,7 +439,9 @@ asset the compiler wrote from `sphere.ron`, the boot prints `97 bytes read from 
 nodes, 4 parameters, depth 1, grammar version 1, stamped "sphere.ron")` and marches to `t = 3.1964` - the
 surface computed outside the code under test. With no argument it still compiles its own five-node scene
 into a 204-byte asset and loads those bytes, so the default demo stays self-contained, and debug and
-release print the same twelve lines.
+release print the same twelve lines. (That count is the era, not the present: the raster grid made it
+thirteen and gate P1.4's residency round trip made it fourteen, both described further down this page,
+and the equality between profiles has held at every step.)
 
 Two habits worth naming, because both caught something the other check missed. The disk-boot assertion
 was falsified before it was trusted: writing `r = 2.0` into the asset moved the boot's answer to
