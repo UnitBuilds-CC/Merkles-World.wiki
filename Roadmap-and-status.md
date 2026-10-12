@@ -588,15 +588,15 @@ scene" now has pixels behind it on the CPU, and the cost story has its first mea
 
 ## The first culling structure is an enclosure, and it disproved the 3x estimate it replaced
 
- derives one conservative sphere per subtree by set relation - union covers both children, a
+`render::cull` derives one conservative sphere per subtree by set relation - union covers both children, a
 smooth union grows that cover by k because smin rounds outward by at most k, subtract and intersect take
 their first operand's bound because the result is a subset of it, mirror covers the child and its
-reflection - and  puts one segment test in front of every ray. Plane, Repeat, Twist, Bend
+reflection - and `render_culled` puts one segment test in front of every ray. Plane, Repeat, Twist, Bend
 and Noise answer Unbounded, which means no early-out rather than a guessed box, because a bound that is
 too small deletes geometry and the result looks exactly like a correct render. That refusal is why the
 module is testable at all: the property asserted is image equality, not speed.
 
- (now a CI step, since it prints only integers)
+`cargo run --release --example cull_probe -p render` (now a CI step, since it prints only integers)
 costs a 64x48 grid at 96 steps per ray:
 
 | Arrangement | Spheres | Bound r | Evals plain | Evals culled | Work saved |
@@ -608,15 +608,15 @@ costs a 64x48 grid at 96 steps per ray:
 | line | 32 | 19.00 | 287,112 | 287,112 | 0.0% |
 | line | 128 | 76.60 | 287,112 | 287,112 | 0.0% |
 
-Spike S1 's reading in doc 04 guessed an early-out was worth up to about 3x. The measurement says the
+Spike S1's reading in doc 04 guessed an early-out was worth up to about 3x. The measurement says the
 variable was wrong: the same structure saves everything on a compact scene and nothing on a spread one,
 at the same 88 hits, because a single bound grows until it contains the frustum and every ray is merely
 permitted. That is ADR-024's hierarchy converted from a promise into a requirement with a baseline - the
 Work saved column is what a BVH has to beat - and it arrived by building the weak version first rather
 than by arguing about it.
 
-Seven tests in  carry correctness, all of it agreement: pixels, depth and hit
-count identical to the unculled run with the saving exactly ; interior points sampled
+Seven tests in `crates/render/tests/cull.rs` carry correctness, all of it agreement: pixels, depth and hit
+count identical to the unculled run with the saving exactly `skipped * max_steps`; interior points sampled
 from the evaluator and required to lie inside the claimed sphere, which makes the field the oracle instead
 of this module's arithmetic; and unbounded scenes skipping precisely zero rays while costing what they
 used to. They found no bug on the first pass, which doc 04 says plainly - their value is the next bound
