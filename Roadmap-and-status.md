@@ -682,6 +682,15 @@ the sort to behave.
 Still no gate moved: R1 and R2 are frame-time claims with no GPU, and no column here may be quoted as
 nanoseconds — work avoided has never been calibrated to time in this repository.
 
+**The cull gained a caller in the demo itself** (`40008e7`). The boot marches its 64x48 grid twice,
+unculled and with the scene enclosure, asserts in the binary that the two frames are identical pixels and
+depth, and prints both counts: 243,008 evaluations against 178,880, bound r 2.10, 668 of 3,072 rays
+proved empty. The line carries its own limitation, which is the useful part - 81% of the boot's rays miss
+but only 21.7% are *proved* empty, because a 2.1-unit sphere around a close scene fills the frame. That is
+the per-tile and per-node case arriving as a measured observation in the shipped demo rather than as an
+argument, and the next structure has a number to beat.
+
+
 **A frame now belongs to the caller, which is what AS4's promise needed to be checkable at all.**
 `render_into`, `render_culled_into`, `render_bnb_into` and `render_bnb_with` draw into a `Frame` the
 caller keeps, and `Frame::prepare` clears and reserves without ever shrinking - so at a stable
