@@ -81,11 +81,18 @@ made, rollback is one store of the previous `u64` back into its slot — but P1.
 *throughput* and OQ-18 is multiplayer round-trip, so the one property that makes the world feel
 responsive is currently only prose. Its trigger moved 2026-10-12: `crates/ledger` computes region and
 epoch roots now, `crates/memory` appends records into slabs and `ledger::commit` roots them, but nothing projects a delta into `M_active` and there is no tiering, so the gate that names
-when an edit becomes visible — is still owed.) **OQ-49** (spike S2 measured gate P1.3 at 4.9 ms for the hashing pass over one full 64 KB slab
-region and 93 ms for the whole commit, on x86-64 Windows — and the doc's own `12N` model puts the
-hashing floor near 5 ms. So which moves: the sub-ms target, the slab budget, or the gate's scope? It
-also decides SPEC-06 from the other end, because a budget that must shrink for a gate to hold stops
-being an open question.)
+when an edit becomes visible — is still owed.) **OQ-49** (gate P1.3 asks for a Merkle pass over a full dirty slab array in `< 1 ms`. Spike S2 measured
+that in three parts, and the numbers moved as the code did: the O(N²) resolution pre-pass cost 46 ms per
+full slab and is gone — resolution now happens at the leaf — leaving **48.6–52 ms scattered / 5–7 ms
+clustered** for 8,192 edits, of which roughly 508 ns of each 700–760 ns digest is raw BLAKE3. The pass is
+hash-limited, not code-limited. `cargo run --release --example pass_budget -p ledger` is the decision
+packet: the 1 ms line falls **between 128 and 512 edits per region per epoch** (128 scattered 895 µs, 512
+clustered 496 µs); batching across regions computes **more** digests rather than fewer (548,192 versus
+483,285 for the same 65,536 edits — counts CI repeats identically on three runners, timings that disagree
+and even flip sign on ARM64 macOS); and 1 to 16 slot-table rows commit in 4.10–4.43 ms, so the number of
+live regions is not the cost driver. So which moves: the sub-ms target, the slab budget, the compaction
+frequency, or the gate's scope? It also decides SPEC-06 from the other end, because an `N` that must shrink
+to a few hundred for a gate to hold stops being a capacity question.)
 
 ### Multiplayer & trust
 

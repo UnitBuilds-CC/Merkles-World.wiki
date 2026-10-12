@@ -344,6 +344,43 @@ One CI lesson from the same commit, because it generalises: the `flatc` step fai
 assertion of mine while the file itself read back perfectly. When an assertion and an artefact
 disagree, check which one is lying before believing the failure.
 
+## Spike S2, part three: where the sub-millisecond line actually falls
+
+OQ-49 lists four things that could move for gate P1.3 - target, slab budget, compaction frequency, scope
+- and two of them were assertions rather than measurements. `cargo run --release --example pass_budget
+-p ledger` measures them (digests counted by `region_root_counted`, release profile, x86-64 Windows):
+
+| Edits in one region | Clustered digests / time | Scattered digests / time |
+|---|---|---|
+| 1 | 13 / 12 us | 13 / 10 us |
+| 8 | 24 / 14 us | 91 / 63 us |
+| 32 | 70 / 35 us | 354 / 249 us |
+| 128 | 260 / 124 us | 1,321 / 895 us |
+| 512 | 1,026 / 496 us | 4,938 / 3.383 ms |
+| 2,048 | 4,096 / 1.985 ms | 18,489 / 12.861 ms |
+| 8,192 (a full 64 KB slab) | 12,287 / 5.023 ms | 68,524 / 48.589 ms |
+
+**The 1 ms line sits between 128 and 512 edits per region per epoch, and the arrangement decides which
+side of it you are on.** Per digest the cost holds at roughly 408-938 ns, consistent with BLAKE3 being
+the floor rather than this code.
+
+Two findings contradict what the docs had been asserting. Spreading the same 65,536 edits over eight
+regions computes **548,192 digests** against **483,285** kept in one region - 13.4% *more* work, because
+separate trees cannot share interior nodes - so "batch the hash pass across regions" is a parallelism
+idea, not a work-reduction one. And committing 512 scattered edits with 1, 2, 8 or 16 slot-table rows
+costs 4.10-4.43 ms in every case, so the number of live regions per epoch is not the cost driver,
+against the instinct that more regions means more overhead.
+
+Which lever moves is still the owner's call - see [OQ-49](Open-questions). What changed is that the
+choice can now be made against numbers, and that CI prints the sweep on every runner as information:
+run `38251942742` repeats both digest totals exactly on x86-64 Linux, x86-64 Windows and ARM64 macOS,
+while its timings disagree about which arrangement is faster (spread measured 15.0% and 14.5% slower on
+the two Linux-class runners and 10.1% *faster* on ARM64 macOS). Counts are portable; a shared runner
+cannot rank two workloads 10% apart. That is also why the full-slab scattered count - 68,524 digests -
+matters: a second, independently written example reproduces the published figure exactly, after this
+file's first draft had a too-regular position generator reporting 12,287 digests for the same edit
+count, i.e. a faster pass over a different arrangement.
+
 ## The runtime reads the file: a reader, an oracle fixture, and an engine that boots from disk
 
 Three commits, one direction reversed. `assetc::reader::from_bytes` (`b4d4128`) was written against the
