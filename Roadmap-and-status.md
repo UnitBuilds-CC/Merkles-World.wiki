@@ -1057,3 +1057,33 @@ pixel equal to the unbudgeted frame, and centre-out keeping strictly more surfac
 173 tests in 27 suites. Trunk note worth keeping: CI's clippy is 1.99 and the laptop's is 1.92, so a
 constant-size `chunks_exact_mut` that checked clean locally red-trunked three architectures on a lint that
 does not exist in the older toolchain — fixed in `2b91b29` by the boring construction.
+
+## The demo draws under a ceiling: half the work, 99% of the scene
+
+Commit `362a060` gives the boot a fourth march of its 64x48 grid — half the hierarchy
+render's charged work, spent centre-out — and it prints:
+
+```
+scene budget : ceiling 88921 of 177843 charged evaluations - 1475 pixels drawn,
+               1597 left undrawn, 599 of 605 hits kept, centre-out
+```
+
+Half the frame's work keeps **99.0%** of its surface. That sentence is what gate R1 will
+eventually be priced with and what AS5 will eventually reject an asset by, so it belongs in
+the shipped binary rather than only in an example. Three things are asserted inside the boot,
+not printed and hoped: the ceiling was not overstepped, the pixel bookkeeping closes, and no
+pixel the budget paid for differs from the unbudgeted hierarchy render's.
+
+The output is fifteen lines now, and CI run `38322714045` is green on all ten job
+definitions — native, the bare-V8 shim, Chromium on three architectures and Safari on
+JavaScriptCore all print the same bytes, with the digest `167a0cade1327d0e…` recorded in
+`docs/evidence.json`. That makes the **position of the cut** a cross-implementation
+agreement: the ceiling lands in the same place in every engine, which is the renderer's
+version of what gate P1.5 claims about the ledger. Nothing hashed changed.
+
+Worth the scar tissue: getting there took three red CI runs, because CI's clippy is 1.99 and
+the laptop's is 1.92 — a constant-size `chunks_exact` and a division guarded by a zero test
+were errors there and invisible here. The lesson in the hygiene memory is now "write the
+boring construct a newer linter cannot flag", and the evidence-citation guard was retuned from
+per-line to per-file for the same reason: a check that produces thirty findings per retarget
+gets switched off, and a switched-off check guards nothing.
