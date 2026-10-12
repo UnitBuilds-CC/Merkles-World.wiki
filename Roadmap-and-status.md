@@ -696,6 +696,25 @@ buffers rather than freeing memory the next frame asks for again. AS4 is now hal
 - and its upload half still waits on OQ-51 with every other device claim in this phase.
 
 
+## The reload loop exists, and its design is the failure path
+
+`assetc watch [--once]` recompiles an authored shape when its bytes change. The mechanism is the easy
+part; what is worth writing down is why the state machine is shaped the way it is. A watch loop that
+recompiles a broken file and leaves the last good asset on disk is a lie the engine then renders - the
+author deletes a shape twice and something else gets blamed - so `Watch::observe` fingerprints the
+authoring text instead of trusting an mtime (coarse enough to miss a save, loose enough to fire on a
+no-op), compiles before it touches the filesystem, writes to `<output>.tmp` and renames only on success,
+and on *any* failure returns a `Failed` outcome that leaves the previous asset intact and does not advance
+the fingerprint, so repairing the file rebuilds instead of being dismissed as already compiled.
+
+Seven tests in `crates/assetc/tests/watch.rs` assert that behaviour without waiting on a timer - the
+first observation compiles, identical bytes report unchanged, an edit rebuilds, a malformed source leaves
+the old asset byte-for-byte intact with no stray temp file, a missing source is a readable refusal
+(editors delete-and-recreate, and some swap through a temp name on every save), and `--once` reports and
+exits non-zero so CI asserts instead of racing a poll.
+
+Not claimed: AS1's own clause ends at the GPU buffer, which needs a device and waits on OQ-51, and OQ-48
+still has no gate for any reload path. A passing state machine is not the gate.
 ## AS2 becomes a gate: three machines, one digest per asset
 
 Doc 09 has always asked for "identical `.bin` assets from identical source on two machines (
