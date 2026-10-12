@@ -653,6 +653,20 @@ replacing the other: on a compact scene the ray test still does most of the work
 does none while the per-node bounds do nearly half. ADR-024's `O(log N)` skip now has a measured floor to
 be priced against, and it is the `Nodes unpruned` column above.
 
+
+**A third arrangement turned the same instrument on the build itself, and it is the most actionable
+number in this section.** The probe now scatters spheres with the same integer hash spike S2 uses and
+emits that scene twice - once in the order the centres were generated, once after a median split on the
+widest axis. Same spheres, same camera, same pixels, same steps, same unpruned visits: only the tree
+shape differs. Authored order lets the per-node bounds avoid 15.2% of visits at 32 spheres and 20.5% at
+128; the median split avoids 46.1% and 54.3%. That is 2.6x to 3.0x more work removed by an emission
+decision, and the root bound tightens with it (r 138.0 to 84.7) because covering two spheres by
+midpoint-and-max is order-dependent too - a tree shape is looseness as well as traversal.
+
+So the next change belongs to assetc, not the marcher, and the scope matters: reordering children is
+safe exactly under a plain union, where min is commutative and associative with no rounding question, 
+and unsafe under subtract, whose operand order is its meaning. The task carries these numbers so the
+change is proposed against a measured gain rather than as tidiness.
 Still no gate moved: R1 and R2 are frame-time claims with no GPU, and no column here may be quoted as
 nanoseconds — work avoided has never been calibrated to time in this repository.
 
