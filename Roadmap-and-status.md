@@ -1564,3 +1564,29 @@ installed here, which is exactly why it belongs to CI on a real merge rather tha
 
 A caveat written fifteen minutes earlier ("not re-measured against the current tree") was falsified by doing
 the measurement, and was replaced rather than left in place.
+
+## The device command gained a browser leg (P1.5, S3 — 2026-10-13)
+
+Gate P1.5's fourth named target is an **M1 browser**, and `tools/s3_device_check.sh` — the one command built
+for real hardware — reached only the native and WASI legs. The capability was never missing: CI has driven
+Chromium-family (`browser-execute`) and Safari/JavaScriptCore (`browser-jsc`) for a week. What was missing was
+a command for the person holding the machine, so `--browser` now delegates to the same harnesses and
+compares each engine against **that machine's own boot output**, not the published digest, so a stale
+`docs/evidence.json` cannot manufacture a false agreement or a false failure.
+
+`tools/browser_parity_check.sh` runs Safari via `safari_parity.sh` wherever `safaridriver` exists and a
+Chromium-family binary wherever one does, and prints its own inventory line —
+`SUMMARY: browser legs: safari=… chromium=…` — because the way this project has repeatedly closed a gate by
+accident is a leg that quietly did not run. Exit 2 when no engine could be driven at all, which is explicitly
+not a pass.
+
+**The first run produced a fabricated finding, and the harness was changed for it.** The leg originally used
+whatever module sat on disk, so it compared a fresh native boot (`db71f8a0…`) against bytes left from an older
+commit (`7c71da7c…`) and reported `CHROMIUM LEG DISAGREES` — identical in shape to the P1.5 result it exists to
+catch. It now rebuilds `wasm32-wasip1` by default (`MLWS_SKIP_BUILD=1` opts out for someone deliberately
+testing a fixed artifact) and prints the module's sha256 and byte count so the record says which bytes ran.
+
+Re-run on the same Windows x86-64 host: module `3b841513d6f3a6cc…`, 284,779 bytes, Chrome reported on the
+first attempt, browser digest equal to the native boot and to `docs/evidence.json`, exit 0. The Safari leg
+reports `SKIPPED(not-macos)` here, which is the honest answer on this machine and the reason the inventory
+line exists.
