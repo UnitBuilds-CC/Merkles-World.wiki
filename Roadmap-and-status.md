@@ -1881,3 +1881,26 @@ clone, which is also where the register is written.
 The self-test gained the case, and its accepting records switched to the throwaway clone's real `HEAD`, because
 a test that invents its own SHAs would soon fail for the right reason. Eight behaviours, all verified in the
 docs job's own log on `403d773`.
+
+## OQ-51 decided and landed: wgpu is on `main` (OQ-51, R1, S6, S9, ADR-026 — 2026-10-13)
+
+The merge chain is worth reading as a sequence of checks catching each other, because none of it was found by
+looking:
+
+| what broke | what caught it |
+|---|---|
+| the register and prose still said 194 tests / 30 suites | all three `gates` jobs went red on the CI-recomputed count — the local gate has no such step, so a green pre-push run coexisted with a red trunk |
+| `ignore = [],` — a trailing comma from a line-joining patch | cargo-deny refused to parse the policy at all: an unreadable policy enforces nothing, and it says so |
+| `[advisories] unmaintained = ["paste"]` | cargo-deny 0.20 rejected the key outright (it does not exist) |
+| `ignore = ["paste"]` | accepted, then read as a *yanked-crate* waiver: warned that nothing matched, and still failed on `RUSTSEC-2024-0436` |
+| the real waiver | the id taken from the tool's own output, not guessed; a waiver written from an invented identifier would be fabricating the evidence it exists to record |
+| merged files not rustfmt-clean | the pre-push gate refused the push before it happened |
+
+Final state: `advisories ok / licenses ok / bans ok / sources ok`, all jobs green at `4797142`. Cost, measured:
+66 extra crates, one licence allowance, one advisory waiver, and the WGSL-vs-CPU agreement step now runs on
+every push. **What it did not buy is an R1 number.** buildbox has a working GTX 1070 — driver 580.178.04,
+Vulkan 1.4 visible to `vulkaninfo`, after also needing `ian` added to the `render` group — yet wgpu enumerates
+**zero adapters** there, with `enabled_backend_features = VULKAN | GL` and no loader output even under
+`VK_LOADER_DEBUG=all` set correctly inside `sg render`: it never reaches libvulkan. That is an
+ash/`dlopen`-level question, still open. And this session's laptop turned out to be a **GeForce MX250**, below
+docs/04's "mid-range dGPU" bar, so its numbers are labelled, not quoted as the gate's answer.
