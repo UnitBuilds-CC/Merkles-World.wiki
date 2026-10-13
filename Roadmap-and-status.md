@@ -1192,3 +1192,39 @@ Demo region, ceiling = 1/4 of the culled frame's charged work:
 Same ceiling, same field, same march — the order alone is a 5x difference in when the subject appears,
 which is why centre-out is the default for transitions. The word "visible" still waits on a display, and
 the display on the `wgpu` licence decision (OQ-51); what no longer waits on either is the count.
+
+## A far region cell was rounding geometry away, and gate R5 found it (2026-10-13)
+
+R5 says "zoom to 1e-6 world units on a pig snout with no polygonation". The test the crate had for it
+marched the scene **at the origin**, which is the easy case and not the claim. `examples/deep_zoom.rs` now
+runs one snout — a body sphere of r 1.0 with a bump of r 0.02 in front — through a 64x64 grid at
+`surface = 1e-6`, four ways, against the local baseline:
+
+| regime | hits of 4,096 | max depth delta | mean normal angle (rad) | worst normal angle (rad) |
+|--------|---------------|-----------------|-------------------------|--------------------------|
+| local (the origin) | 4,096 | 0.000000 | 0.000193 | 0.000846 |
+| far, camera-relative | 4,096 | 0.000000 | 0.000193 | 0.000846 |
+| far, absolute | 4,096 | 0.004965 | 0.071092 | 0.145554 |
+| far, region cell (244,140) | 4,096 | 0.000000 | not shaded | — |
+
+Row 3 is doc 02's rule stated as a price. The number to watch is the **normal**, not the depth: a
+polygonated snout still reports a plausible distance.
+
+Row 4 was a bug in shipping code when it was first measured. `crates/render/src/stream.rs` formed the world
+point from the absolute camera position and subtracted `cell * 4096` afterwards. At cell 244,140 the origin
+is 999,997,440 and the `f32` ulp there is 64 units, so `camera.origin + dir * t` rounded back to
+`camera.origin` for every `t` under 32 and the subtraction returned a flat zero — the snout collapsed along
+the axis the cell lay on and **1,280 of 4,096 pixels missed** (2,816 hits, 0.034 depth delta). The fix is
+the ordering doc 02 already required: `Region::relative_origin` subtracts the cell from the eye *first*,
+where IEEE-754 gives the difference exactly for two floats of comparable magnitude (Sterbenz), `t` then
+accumulates in the region's own frame, and `enclosure_relative` keeps `plan` and the per-ray bound out of
+world coordinates as well. After it, row 4 is row 2 — every pixel hits and every depth matches the local
+baseline bit for bit. `tests/stream.rs::a_cell_a_billion_out_draws_the_same_picture_as_the_same_cell_at_zero`
+pins pixels, depth, hit count and charged work.
+
+OQ-56's retirement of "the camera-relative-placement worry" is corrected rather than deleted: its
+angular-size half stands (a sub-pixel object four cells away *should* render as nothing), but its precision
+half rested on a probe that stopped at 12,288 units, where the ulp is 0.00049 and this mistake is invisible.
+The remaining question — how far from world zero an `f32` render path may go, and whether that number
+belongs in `contracts` — is **OQ-58**, and it is the Architect's. R5 stays met in part: the gate is about an
+image on a display, and there is no device yet.

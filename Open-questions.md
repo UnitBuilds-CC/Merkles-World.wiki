@@ -256,3 +256,29 @@ renderer rather than the algebra: a 25-record tree marched as a real 32x24 frame
 ray where the bound allows 2,400, so 27.3x of headroom in the safe direction. What is missing is the number:
 a default budget is a frame-cost claim, and gate R1 has no GPU to price one on — so AS5 remains open, now one
 flag away from enforceable.
+
+## OQ-58 — how far from world zero may an `f32` render path go, and where is that written down?
+
+*Opened 2026-10-13, by the correction to OQ-56.*
+
+Gate C1's frozen arithmetic keeps region cells in `i64` and so does not bound them, while every coordinate
+the renderer touches is an `f32` that doc 02 keeps camera-relative and never hashes. An `f32` near 2^30 has
+a 64-unit ulp, so a cell origin that far out cannot name a voxel at all. The ordering fix in
+`crates/render/src/stream.rs` makes the *sampling* exact for a camera inside its own cell — the difference of
+two comparable floats is representable — and cannot make the origin itself finer. Measured consequence
+before the fix: 1,280 of 4,096 snout pixels missing at cell 244,140; after it, bit-identical to the same cell
+at zero.
+
+Why it matters: R5 promises detail at 1e-6 world units, which is reachable only in a cell whose spacing is
+far finer than that. The demo's world, a peer's saved game, gate P1.5's browser target and eventually a
+server that places regions all inherit whichever answer is chosen — and choosing generously is precisely the
+silent geometry-loss class of bug this repository has already caught itself shipping once.
+
+The three ways out, none of them this module's call:
+- (a) name a maximum render radius (a cell-index ceiling, or a constant in `contracts`) and have `plan`
+  refuse rather than draw a wrong frame;
+- (b) keep `i64` cells and lift the far case's origin arithmetic to `f64`, which costs the hot path and needs
+  its own cross-target story;
+- (c) declare the deep world out of scope for Phase 1 and record this measured failure as the reason.
+
+(a) is a contract number and (b) is a doc-02 amendment, so both belong to the Architect.
