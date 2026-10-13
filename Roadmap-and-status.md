@@ -1405,3 +1405,25 @@ comparison, and every variant is checked against the baseline build so a run tha
 Same lesson the SIMD harness taught a few minutes earlier, where a filename collapsed `+simd128` and
 `-simd128` onto the same file and the "three-way" check hashed one module twice — and had already merged as
 green.
+
+## Which determinism axes CI checks, and the rules that stop them passing vacuously (2026-10-13)
+
+Axes, all on every push: three architectures native; the whole engine as a `wasm32-wasip1` module under Node's
+WASI on each; the same module in bare V8, in Chromium, and in WebKit/JavaScriptCore driven by real
+`safaridriver` on an ARM64 Apple-silicon runner; the hasher on `blake3`'s scalar `pure` build; the module
+compiled with WASM SIMD on and off; and native binaries at the default x86 target and at `x86-64-v3`
+(AV2+FMA) — the ISA gap between gate P1.5's Celeron and its desktop box. All agree on the 17-line boot block
+(digest `3c67db5f51644de6…`) and on the compiled asset bytes.
+
+Peer-comparison legs need rules that pinned-expectation legs don't: an expected digest cannot be satisfied by
+an empty run, because the empty hash is a constant that simply fails the pin. So the comparisons now refuse an
+empty asset or empty module output; two fixtures hashing identically (one stream named twice); the
+empty-input digest `e3b0c442…` on either side; and any native reference lacking the boot's closing marker —
+two legs agreeing about truncated output is agreement without a boot. `tools/check_as2_gate.sh` carries
+negative cases for each rule, so the guards are demonstrated rather than trusted.
+
+The cautionary tale, recorded because it is the one that matters: a filename built with `tr -d '+-'` collapsed
+SIMD-on and SIMD-off onto the same file, so the three-way check hashed one module twice and merged **green
+while structurally unable to fail**. Three of the four holes found today were in harness code written that
+same session. Verify a harness by running it and reading the paths it prints — and select CI runs by commit
+SHA, because `gh run list --limit 1` immediately after a push returns the previous commit's run.
