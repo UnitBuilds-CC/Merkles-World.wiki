@@ -153,7 +153,14 @@ OQ-46 (wire identities and trust: what a `PeerID`, `ActorID`, `EntityID` and `Mo
 issues them, how wide they really are, and which scheme signs an `ActionTx`. A-08 carries each as a
 labelled draft integer and the signature as opaque bytes, because inventing a width or an algorithm
 here would be a fake commitment a real scheme breaks — and doc 10 says the envelope is *dominated*
-by the signature, so the one field that cannot shrink is the one nobody has chosen).
+by the signature, so the one field that cannot shrink is the one nobody has chosen),
+OQ-61 (*opened 2026-10-13, because six places in this repo cited a question that does not exist*): when two
+peers hold **different payloads at the same voxel**, which one survives? `ledger::repair::catch_up` settles
+the case that needs no rule — a verbatim-subset lag — and refuses this one by returning `Disagrees` with the
+position and both payloads. Unowned: the causal rule (`append` order is per-writer and meaningless across
+peers without a tie-break), whose order wins ties, whether the loser's edit is dropped or replayed on top,
+and what the loser is told. The six citations pointed at **OQ-46**, which is wire identities; an unowned
+decision is one that never gets made, which is why this row exists.
 
 ### Modding & content
 
