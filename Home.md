@@ -23,7 +23,7 @@ written by LLM agents or modders, never modelled or textured.
 > edit read back, and a compiled asset marched — loaded from bytes it made or from a file you point it
 > at, on a CPU. Spike S2 has its first numbers: gate P1.2 met, gate P1.3 not met, and the gap recorded
 > as OQ-49.
-> **118 tests** are green — the same twenty suites on x86-64 Linux, x86-64 Windows and ARM64 macOS in
+> **194 tests** are green — the same thirty suites on x86-64 Linux, x86-64 Windows and ARM64 macOS in
 > CI, where `EPOCH_0` still prints
 > byte-identically and one `flatc`-packed asset parses into the same nodes on all three. The repo is
 > licensed **MIT OR Apache-2.0**, and [ADR-026](Decision-log) (`wgpu`), [ADR-028](Decision-log)
