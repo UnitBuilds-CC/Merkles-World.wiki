@@ -1602,3 +1602,32 @@ rather than from the green badge, all three runners drove a real browser: `db71f
 Windows (`890086d4f784ff67…` module), on ARM64 macOS (`4b05122c8819297f…`) and on x86-64 Linux
 (`214a2a7d25ee91e8…`) — the module hashes differ per platform because each runner builds its own, and the
 digest the boot prints does not.
+
+## Gate P1.5's device clause became data the build checks (P1.5, S3 — 2026-10-13)
+
+The demo's third clause — one epoch root bit-identical across the four Bitwise Determinism Suite targets — is
+the one this project cannot close from a workstation, and it was also the only one nothing enforced. Its state
+lived in prose, which can say *not met* long after the last row stopped being true, and can say *met* one
+commit before anyone notices that nobody booted a machine.
+
+`docs/evidence.json` now carries `gate_p1_5_targets`: the four named machines, the command that exercises each,
+their status. All four read `"not run"`. `tools/check_docs.mjs` holds the rules, and each was proven by
+violating it rather than by reading it:
+
+| violation planted | result |
+|---|---|
+| an `"agrees"` row citing a boot digest from an older commit | `FAILED` — evidence about one code state cannot close a gate about another |
+| an `"agrees"` row with no digest | `FAILED` — a verdict that names no bytes |
+| a `"diverges"` row with no note | `FAILED` — the most valuable record the register can hold |
+| docs/11 stating a count the register does not hold | `FAILED` |
+| README.md stating a count the register does not hold | `FAILED` |
+| a target quietly dropped from the register | `FAILED` — four named targets, or the clause shrank |
+| everything restored | `OK: no findings` |
+
+The derived count is written into the prose wherever the gate's status appears, so the sentence a reader sees
+is checked against the data: currently **0 of 4 named targets have reported**. `s3_device_check.sh --target
+<label>` prints the paste-ready record for one row and exits 2 on an unknown label — the first version printed
+its refusal *after* the verdict line and still returned 0, which is a green run that produced no artifact. The
+record carries `host` and `os` beside the verdict, because which machine a label names is a claim the harness
+cannot verify: the record this workstation printed says `M1-browser`, `host Ian-Dell`, and is honest about
+being neither.
