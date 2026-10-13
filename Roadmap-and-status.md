@@ -1744,3 +1744,18 @@ Trunk green at `50438b0`.
 The self-test grew with the rules — 13 planted violations, all caught, pristine control clean — and the older
 no-commit case gained an honest `legs` value in the same edit, because the legs rule fires first and a planted
 case that trips a different rule proves nothing about the rule it names.
+
+## The local gate learned the check CI used to own alone (P1.5 honesty — 2026-10-13)
+
+`tools/check_boot_digest.sh` runs the boot, hashes its 18 lines and compares the result with
+`docs/evidence.json`'s published digest. It exists because of one specific incident: a citation edit that
+landed inside the boot's own printed line changed the whole-output digest while no hashed vector moved, so the
+local suite — build, clippy, 194 tests, cross-file consistency — stayed green and only the CI leg that hashes a
+real run caught it. A claim verified only against other claims is the hole; this is the check that reaches into
+it before a push rather than after.
+
+`tools/local_gate.sh` is now seven steps: `fmt --check`, `clippy --all-targets -D warnings`, `cargo test
+--workspace`, docs integrity, the docs checker's own self-test, the AS2 gate logic, and the boot digest.
+Measured three ways on this workstation: the honest run exits 0 at `db71f8a0bf5818d6…`; a manifest pointing at
+the superseded `7c71da7c…` exits 1; a manifest with no claim to read exits 2. A check that cannot measure is
+never allowed to report a pass.
