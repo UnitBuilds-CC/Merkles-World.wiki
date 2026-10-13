@@ -245,3 +245,14 @@ dies on first contact with a GPU.
   across every doc and in commit messages.
 - **Weekly review** picks the three highest-leverage `open` rows and assigns owners. S7 (OQ-01) and
   OQ-02 stay on the list until closed.
+
+**AS5's mechanism landed (`4befc6f`), and the gate stays open on purpose.** `assetc <in.ron> <out.bin>
+--budget nodes=32,depth=8,evaluations=6144[,steps=96]` reads the cost off the compiled records — nodes,
+depth, pool entries, and how many records are unbounded kinds that defeat the ray early-out — and refuses a
+shape on every clause it trips at once. A refusal is treated exactly like a compile failure: nothing is
+written, the watch loop's fingerprint does not advance, so a later edit that fits recompiles rather than being
+dismissed as unchanged. The per-ray ceiling is doc 04's cost law (`steps x nodes`), calibrated against the
+renderer rather than the algebra: a 25-record tree marched as a real 32x24 frame measured 88 evaluations per
+ray where the bound allows 2,400, so 27.3x of headroom in the safe direction. What is missing is the number:
+a default budget is a frame-cost claim, and gate R1 has no GPU to price one on — so AS5 remains open, now one
+flag away from enforceable.
