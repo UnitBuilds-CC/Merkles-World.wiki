@@ -1815,3 +1815,21 @@ fresh clone — the redirect would have failed and the restore branch would have
 uses a temp path. And three bugs were in the new test itself, each found only by running it: `--apply` placed
 outside a command substitution became a bare command, and a whole-tree `git status` check counted the test's own
 log files as evidence of a dirty tree.
+
+## docs/12 now names the verification tools, and the traps they exist for (AS2, P1.5 — 2026-10-13)
+
+The operations doc described a loop that ends in "green" and listed none of the machinery, so a new agent would
+relearn every lesson the hard way. It has a **Verifying before you claim** section now: `tools/local_gate.sh`
+(seven steps in CI's order, ending in the boot's whole-output digest against `docs/evidence.json`), the docs
+checker and its 13-violation self-test, `s3_device_check.sh --preflight` then `--browser --target <label>`,
+`record_device_run.sh` with its own refusal test, and the browser-parity script that CI and a device operator
+now share deliberately.
+
+Seven traps, each tied to something that actually happened here rather than to taste: a check you have not
+falsified is not a check; `stable` is not a pin and cost two red trunks on 2026-10-13 when CI's newer clippy
+rejected lints the local one never saw; a verification command placed behind a pipe reports the *pipe's* exit
+status (three times in one day, once with the wrong interpreter as well); a green run does not prove the step
+ran, since a leg can pass by skipping, on one runner of three, or against an empty artifact; a harness must
+rebuild or hash what it compares, because a stale module once fabricated a gate finding; CI runs are selected by
+`headSha` and their status starts at `queued`; and these files are CRLF, which in a scripted edit nearly
+deleted a register row and left a bash parser blaming the wrong character.
