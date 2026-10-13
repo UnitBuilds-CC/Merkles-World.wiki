@@ -1676,3 +1676,16 @@ The statistic's own first draft is the lesson here: it counted pixels that are *
 **76,800 of 76,800**, because the sky is a gradient — a number that cannot disagree with any world. It was
 caught by reading what it printed, not by checking whether the step was green. When adding a measurement, ask
 which wrong world would make it change.
+
+## The multi-cell world has a viewable artifact now (P1.4, R5 — 2026-10-13)
+
+`region_pop_in` measures a 64×48 grid because those are the demo's own rays and the footprint percentages have
+to be the demo's — but a two-cell composite is not legible at 64 pixels wide. The example now re-marches the
+identical scene at 256×192 and writes it as a PPM, under the same rule `raster_probe` follows: read the file
+back, require every byte to equal the frame in memory, and require the surface count to equal what that march
+reported. The camera is consumed after the measurement loop, so no tabulated figure moved.
+
+All three CI architectures print the identical line — `256x192, all 147456 bytes equal the frame in memory,
+1720 of 49152 rays found surface` — which is presentation-byte agreement across vendors. It is informational:
+the objective's remaining clause is about *hashed* state on the four named devices, and this is neither hashed
+state nor those devices.
