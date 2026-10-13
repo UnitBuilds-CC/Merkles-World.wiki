@@ -1486,3 +1486,28 @@ anyway to notice one at all — 372 digests against 167 at 8 records, 46,903 aga
 ratio *falls* as the region grows, because the walk's extra work is one path down twelve levels while the
 root pass touches every leaf. Agreeing sides cost the two passes only; a lag costs no walk. CI reproduces the
 numbers so the quote cannot rot.
+
+
+## OQ-51's spike re-measured against current `main` (2026-10-13)
+
+The wgpu spike branch is the thing standing between this project and gates R1/R2, and its evidence was 25
+commits and a day old. It was re-measured in a **local scratch merge** — the branch itself was left
+untouched, nothing pushed to the PR — with these results:
+
+| what was checked | result on the merged tree |
+|---|---|
+| build | clean |
+| `cargo test --workspace` | **199 tests, zero failures** |
+| `cargo clippy --all-targets --all-features -- -D warnings` | **clean** |
+| WGSL ↔ CPU reference, all 13 implemented kinds | **within 0.0001 world units**, widest `twist` at 0.000001 (Microsoft Basic Render Driver, Dx12) |
+| the CC0-1.0 licence chain | **unchanged** — `hexf-parse` ← `naga` ← `wgpu-core`/`wgpu`, still not feature-trimmable |
+| merging `main` into the branch | **one conflict, in `.github/workflows/ci.yml` only**, additive on both sides; union resolution = 63 steps. A chore, not a decision |
+| dependency cost, comparable yardstick | `main`'s `-p engine` resolves **19** third-party packages; the spike's `-p gpu` resolves **75** |
+
+Two honesty notes kept in the record: the PR's original **34 → 104** was a workspace-wide count measured by a
+*different method* than the 19/75 above, so the two must not be compared; and the part that decides this
+gate — `cargo-deny`'s licence and advisory verdict — **could not be run locally**, because the binary isn't
+installed here, which is exactly why it belongs to CI on a real merge rather than to anyone's assurances.
+
+A caveat written fifteen minutes earlier ("not re-measured against the current tree") was falsified by doing
+the measurement, and was replaced rather than left in place.
