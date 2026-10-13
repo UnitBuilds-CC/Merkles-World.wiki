@@ -1463,3 +1463,26 @@ cold build **132 s**, `target/debug` **1,160 MB -> 1,904 MB**. What it settles i
 is known and that `cargo-deny` rejects exactly one licence in it - `hexf-parse`, CC0-1.0, via `naga`,
 arriving through the SPIR-V/DXIL backend paths so no feature trim removes it for a desktop build. The frame
 curve S9 was finally asked to produce needs a real GPU: hardware, then OQ-51.
+
+## P1.6's repair half landed, and its walk cost is measured (2026-10-13)
+
+`ledger::repair::catch_up` settles the one divergence shape that needs **no causal rule**: a peer whose
+records are a verbatim subset of the leader's. It returns the leader's root, and refuses every other case —
+`Disagrees` names the voxel whose payloads clash, `NotBehind` refuses the wrong direction instead of
+pretending to merge, `NoRoom` refuses to truncate into a state neither peer holds. Choosing a winner when
+both sides really disagree stays OQ-46, deferred with multiplayer by ADR-004; this function deliberately does
+not guess.
+
+Both halves of the gate now run in the shipped binary — step 3b of `cargo run -p engine` diverges a peer
+missing one of three appends, asserts the bisection walk names that voxel (`None` on the side that never got
+it), reconciles it to the leader's root, and re-runs the walk to show nothing remains. Detection had never
+been demonstrated there before; the boot is where a wrong answer becomes visible.
+
+The cost note in the source used to be a rationale ("up to 8 subtree hashes per level per side… the
+measurement belongs with the spike"). It is now a measurement
+(`cargo run --release --example p16_walk_cost -p ledger`, digest counts, not microseconds — timings do not
+repeat across machines): finding a divergence costs **1.26× to 2.23×** the two root passes a caller runs
+anyway to notice one at all — 372 digests against 167 at 8 records, 46,903 against 37,287 at 2,048 — and the
+ratio *falls* as the region grows, because the walk's extra work is one path down twelve levels while the
+root pass touches every leaf. Agreeing sides cost the two passes only; a lag costs no walk. CI reproduces the
+numbers so the quote cannot rot.
