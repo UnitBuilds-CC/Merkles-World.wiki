@@ -1354,6 +1354,59 @@ The instrument runs in CI as an informational step beside the carry curve; the L
 runners print the same table. "Visible" pop-in still waits on a display and therefore on OQ-51: these are
 frames, not milliseconds.
 
+## The same ceiling, spent across cells — mirrored from docs/04 (2026-10-13)
+
+The budget sections above spend a ceiling inside `raster`, which owns one tree. The frame the demo composes
+is a minimum of several regions, and a ceiling across cells is a different claim unless it is the same law —
+so `stream::render_budget` spends it the same way: the decision is made against `max_steps + 1`, the worst a
+ray can cost, *before the ray starts*; tiles are walked in the order the caller asks for; a pixel the cut
+never reaches reports `Frame::NOT_DRAWN_DEPTH` / `NOT_DRAWN_RGB` rather than a plausible sky. It is not a
+second march — the per-ray work moved into one private `march_ray` that the plain, descent, counting and
+budgeted walkers all call, because two copies of the composite march is exactly the fork that would later
+show up as "the budgeted frame disagrees with the full one". `tests/stream.rs`'s ceiling test is the gate:
+ceilings from zero to twice the full cost, none overrunning, every drawn pixel equal to the unbudgeted frame
+in colour and depth, `rays == drawn + not_drawn` at every level, and an unlimited ceiling byte-identical to
+the descent's frame in both buffers.
+
+On the same wide ridge the descent prices (33 spheres, spacing 8.0, one cell, 3,072 rays), fractions of that
+frame's own unbudgeted cost:
+
+| ceiling | order | charged | pixels drawn | rays proved empty | surface kept |
+|---------|-------|---------|--------------|-------------------|--------------|
+| 1/8 | centre-out | 13 | 22 | 21 | 0.8% |
+| 1/8 | tile-major | 13 | 1,238 | 1,237 | 0.8% |
+| 1/4 | centre-out | 129 | 43 | 29 | 11.3% |
+| 1/4 | tile-major | 129 | 1,259 | 1,245 | 11.3% |
+| 1/2 | centre-out | 343 | 106 | 60 | 37.1% |
+| 1/2 | tile-major | 343 | 1,322 | 1,276 | 37.1% |
+| 3/4 | centre-out | 564 | 158 | 75 | 66.9% |
+| 3/4 | tile-major | 564 | 1,758 | 1,675 | 66.9% |
+
+**Coverage differs by 11× to 56× and the share of surface kept does not differ at all.** The reason is the
+descent itself: a proved-empty ray is charged zero, so a walk that spends its ceiling on cheap tiles
+finalises most of the grid while barely touching the budget, and the expensive rays near the subject are the
+same handful whichever tile it starts from. `pop_in`'s single-tree case — a scene that fills the frame, where
+no per-region test throws the sky away — produced the opposite advice from the same law (25.1% of hits in the
+first frame centre-out against 1.4% tile-major). So on a streamed frame with the descent working, **walk
+order decides how fast the *background settles*, not when the subject appears**, which is why the order stayed
+policy rather than becoming a default tuned to one fixture.
+
+Two facts follow, and both cost a failed attempt to learn:
+
+- **A ceiling below one ray's worst case draws nothing, and that is correct.** The gate is decided against
+  `max_steps + 1` before the ray starts, so a budget smaller than one ray cannot afford a single ray: the
+  frame stays entirely at `NOT_DRAWN_*` and charges zero. That is what makes the ceiling trustworthy as a gate
+  rather than a statistic — and it is also indistinguishable from a stalled resume, which is what the first
+  refinement attempt was mistaken for. Consequence for callers: **specify ceilings in ray charges, not as a
+  fraction of a frame.** `full/8` of a 32×24 grid is less than one ray, and a caller who picks that number
+  will watch a renderer do nothing and assume it is broken.
+- **Frames to finish do not depend on walk order, even though pixels per frame differ by 56×.** At one charge
+  per frame the wide-ridge grid settles in **57 frames centre-out and 57 tile-major** at 1/8, 3 at 1/2 and 2
+  at 3/4, and the cumulative charge across all 57 frames is exactly the single unbudgeted pass's **876** —
+  asserted at every ceiling and in both orders. `stream_descent` prints that carry measured; the column it
+  once *derived* was wrong in both directions at the tightest ceiling — 140 frames centre-out and 3 tile-major
+  estimated, against 57 measured in each order — so it is gone rather than corrected.
+
 ## The WASM SIMD axis, measured and inert (P1.5, S3 — 2026-10-13)
 
 `blake3` and the SDF evaluator compile to WebAssembly SIMD when the module is built with
