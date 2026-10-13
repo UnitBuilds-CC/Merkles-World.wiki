@@ -291,3 +291,29 @@ camera-relative arithmetic at all. The dangerous property is the silence — a m
 perfectly, so no test on the picture can catch it; only a contract number can.
 
 (a) is a contract number and (b) is a doc-02 amendment, so both belong to the Architect.
+
+## OQ-59 — a streamed frame can be cut, but it cannot yet be carried
+
+*Opened 2026-10-13, by two attempts and two reverts.*
+
+`stream::render_budget` spends a ceiling across region cells, measured in
+[Roadmap and Status](Roadmap-and-status.md). What it cannot do is hand the unfinished pixels to the next
+frame — refinement across frames, the streaming twin of `raster::render_bnb_refined`, which is what turns a
+cropped picture into a transition. The demo's edit-to-picture claim depends on that.
+
+Two findings came out of it, one of them a law rather than a defect:
+
+- **A ceiling below one ray's worst case draws nothing, correctly.** The cut is decided against
+  `max_steps + 1` before a ray starts, so a budget smaller than that affords a single ray and the frame
+  stays entirely at `NOT_DRAWN_*` at zero charge. Consequence for callers: **specify ceilings in ray
+  charges, not as fractions of a frame** — `full/8` of a 32×24 grid is less than one ray, and whoever picks
+  that number will watch a renderer do nothing and conclude it is broken. That was this session's first
+  false alarm.
+- **The second failure is real and narrow.** With a four-charge ceiling the refinement ran, and the *depths
+  converged while the pixel buffers did not* — which localises the defect to the resume path rather than to
+  the march, and is why the code was reverted rather than shipped with a passing-but-weaker test.
+
+What is missing is a diagnosis watched frame by frame: two frames at a four-charge ceiling in tile-major,
+printing `not_drawn` and `decided` per frame, and checking whether the resume guard survives `Frame`'s own
+sizing (`Frame::new` hands back zero-length buffers, while the guard requires `pixels.len() == rays * 3` and
+`depth.len() == rays`). Reasoning at it has been tried twice; watching it has not.
