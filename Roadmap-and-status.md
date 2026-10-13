@@ -1353,3 +1353,22 @@ the two metrics disagree about what a good first frame is and only one of them i
 The instrument runs in CI as an informational step beside the carry curve; the Linux, Windows and macOS
 runners print the same table. "Visible" pop-in still waits on a display and therefore on OQ-51: these are
 frames, not milliseconds.
+
+## The WASM SIMD axis, measured and inert (P1.5, S3 — 2026-10-13)
+
+`blake3` and the SDF evaluator compile to WebAssembly SIMD when the module is built with
+`-Ctarget-feature=+simd128`, which is exactly the difference between a browser that has SIMD and one that
+does not. That axis was measured rather than assumed: build the engine for `wasm32-wasip1` with
+`+simd128`, build it again with `-simd128`, run each under Node's WASI, and slice the boot block out to the
+`// boot complete` marker.
+
+Both modules produce **the same 17 lines and the same sha256 (`496a4dfadf084698…`) as the native build**,
+which means SIMD codegen moves neither the hashed lines - `EPOCH_0` `91b97a52…`, `REGIONS`, `SLOT_TABLE`,
+the re-entered `REGION_0` - nor the presentation lines. Combined with the scalar-hash CI leg (the A-10
+vectors reproduced under blake3's `pure` build on all three architectures) and the Safari-on-ARM64 job
+(which prints the native digest from real WebKit), the codegen surface the four named devices could differ
+on has been narrowed considerably.
+
+Two honest limits. The comparison is **not yet a CI step** - it is documented with its exact commands so the
+next harness addition has a target - and none of this is the user's hardware: the N2600, the RTX 3060 box,
+the Linux-Mesa machine and the M1 browser itself still have to run `tools/s3_device_check.sh`.
