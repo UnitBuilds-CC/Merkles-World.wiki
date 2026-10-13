@@ -1307,3 +1307,25 @@ confined to node visits — and failed, which is the measurement correcting the 
 code. CI's Format step caught a second mistake on the same unit: the boot was edited after the last
 `cargo fmt`, so a local clippy-and-test pass was green while all three runners went red. A local pass is not
 the trunk gate.
+
+## The demo now performs the carry, and it cost nothing but frames (2026-10-13)
+
+Step 9b of `cargo run -p engine` refines one streamed frame of the shipped three-cell world at a ceiling of
+**one ray charge** (`max_steps + 1` = 97) until nothing is short of, and asserts inside the binary that the
+settled frame is pixel-for-pixel and depth-for-depth the picture the unbudgeted descent march found.
+Measured on that world: **813 frames**, cumulative charge **57,665 — exactly the single pass's**, with 2,260
+rays proved empty along the way. CI's three implementation legs (native, Chromium, Safari/JavaScriptCore)
+all print the resulting seventeen-line output as the same digest `3c67db5f51644de6…`, so the demo's shape is
+a cross-implementation agreement, not one machine's stdout; no hashed value moved.
+
+Two conclusions, and the second is a defect-shaped finding rather than a win:
+
+- **Refinement is free in work and expensive in frames.** The carried total lands on the single pass's charge
+  to the unit, so a ceiling is a statement about *latency to a complete frame* — the thing a pitch demo is
+  actually judged on — not about cost.
+- **The ceiling is charged before the reachability test, so free rays go uncollected.** The gate asks whether
+  the next ray could fit its worst case, and only then whether it hits anything; once the answer is no, the
+  frame stops, leaving thousands of zero-cost pixels waiting for the next frame. Frame one settles a single
+  ray out of 3,072. Reordering is arithmetically sound (a proved-empty ray cannot breach a ceiling) but
+  changes which pixels are drawn at a given ceiling, which is exactly the prefix property
+  `tests/budget.rs` exists to pin — so it is filed as **OQ-60** rather than slipped in as a quiet edit.
