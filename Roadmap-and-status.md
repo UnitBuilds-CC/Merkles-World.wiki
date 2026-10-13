@@ -1800,3 +1800,18 @@ hardcoded the counts 0 and 1**, so the moment a device genuinely reported 1 of 4
 have been the truth, and CI would have failed on exactly the day the gate advanced. Both cases now derive their
 numbers from the register under test — proven green against a 0-of-4 register and a mutated 1-of-4 one, 13
 planted violations caught either way.
+
+### The recorder's refusals are now tested where they can be seen failing (P1.5 — 2026-10-13)
+
+`tools/record_device_run_selftest.sh` runs as a step in the docs job and exercises the recorder inside a
+throwaway copy of the repository with its own git history — so the restore path is real and the working tree is
+never at stake. Four bad records must be refused with the three governed files untouched (a digest other than
+the published one, an `M1-browser` row with no browser leg, a label that is not a register row, malformed
+JSON); one good record must land in all three with docs integrity still passing; a dry run must change nothing.
+Seven behaviours, all observed in the runner's log at `6830cde`.
+
+Two defects worth the telling. The recorder wrote the validator's log into `target/`, which does not exist on a
+fresh clone — the redirect would have failed and the restore branch would have fired on a *valid* record; it now
+uses a temp path. And three bugs were in the new test itself, each found only by running it: `--apply` placed
+outside a command substitution became a bare command, and a whole-tree `git status` check counted the test's own
+log files as evidence of a dirty tree.
