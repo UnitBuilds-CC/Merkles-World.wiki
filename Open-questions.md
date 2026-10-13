@@ -317,3 +317,34 @@ What is missing is a diagnosis watched frame by frame: two frames at a four-char
 printing `not_drawn` and `decided` per frame, and checking whether the resume guard survives `Frame`'s own
 sizing (`Frame::new` hands back zero-length buffers, while the guard requires `pixels.len() == rays * 3` and
 `depth.len() == rays`). Reasoning at it has been tried twice; watching it has not.
+
+## The frame budget is a latency dial, not a cost dial (OQ-60, 2026-10-13)
+
+Step 9b of the boot performs the carry: one streamed frame of the shipped three-cell world is refined at a
+ceiling of **one ray charge** (`max_steps + 1` = 97) until nothing is short of, and the settled frame is
+asserted in the binary to equal the unbudgeted picture pixel-for-pixel. Measured: **813 frames, cumulative
+charge 57,665 — exactly the single pass's**, with 2,260 rays proved empty along the way.
+
+`examples/refine_probe.rs` turns that into a curve on a one-cell grid whose whole frame costs 876:
+
+| ceiling (charges) | frames to settle | cumulative charge | pixels settled by frame one |
+|---|---|---|---|
+| sub-ray (0) | never | 0 | 0 |
+| 1 | 125 | 876 | 22 |
+| 2 | 9 | 876 | 37 |
+| 4 | 3 | 876 | 93 |
+| 8 | 2 | 876 | 198 |
+| 16 | 1 | 876 | 3,072 |
+
+Every settling row charges the same 876, asserted per row, so **refinement never costs extra work** — the
+ceiling buys *time to a complete frame*, which is exactly what a demo is judged on, and never the cost.
+96.0% of that grid is provably free, yet at one charge frame one holds 22 pixels of 3,072: the ceiling is
+charged before the reachability test, so a frame can only ever buy a couple of rays.
+
+**What is decided and by whom.** Harvesting proved-empty rays ahead of the charge check is arithmetically
+sound — a ray charged zero cannot breach a ceiling — and would move those 2,948 pixels into frame one at the
+same total work. What it changes is *which pixels are drawn at a given ceiling*, the prefix property
+`tests/budget.rs` exists to pin, and it must be done identically in `raster::budget_walk` and
+`stream::budget_in` or budgeted and unbudgeted frames stop being comparable. That is a contract call, not a
+refactor: **option (a)** harvest first and re-pin the prefix tests, or **option (b)** keep the present
+contract — a ceiling buys `budget ÷ (max_steps + 1)` rays, worst case, however cheap they turn out.
