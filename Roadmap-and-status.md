@@ -1146,3 +1146,29 @@ compares in pixels and hits, and in depth only to within the march's own toleran
 seeding finding and the WGSL twin's 2.4e-7 cross-vendor deviation arriving from a third direction, and one
 more reason gate R4 stays informational. The sixteen-line output, digest `a651b7f33e2ac0c6…`, is now what
 native, bare V8, Chromium on three architectures and Safari/JavaScriptCore all agree on.
+
+## 1080p, measured and derived: what a frame ceiling actually buys
+
+Gate R1 ("1080p/60") and AS5 (a compile-time ceiling) want the same missing number, so
+`examples/frame_cost.rs` measured it on the demo's own scene and kept the three kinds of figure apart.
+
+- **Measured on this CPU:** ~78 charged evaluations per pixel, flat across 96x72 / 192x144 / 320x240
+  (78.02 / 78.08 / 78.15) at 25.5–26.1 ns per evaluation. Resolution costs work; it does not change work
+  per pixel — that is the law everything else is extrapolated from.
+- **Derived, labelled as such:** an unbounded 1080p frame is ~1.62e8 evaluations, ~4.1 s here, ~248× R1's
+  16.7 ms. Arithmetic on a CPU reference renderer, not a GPU frame time, so R1 stays unmet by this file
+  rather than answered by it.
+- **Measured at 1080p under ceilings:**
+
+| Ceiling (charged evaluations) | ms | Pixels drawn | Hits kept |
+|---|---|---|---|
+| 2,000,000 | 378.3 | 126,493 | 36.2% |
+| 8,000,000 | 806.0 | 279,383 | 67.3% |
+| 20,000,000 | 1,220.3 | 467,894 | 89.1% |
+| 45,000,000 | 2,164.0 | 758,375 | 100.0% |
+
+So the ceiling is the dial between "mostly sky" and "kept its subject", stated in the same unit the
+compiler rejects on — which is why AS5 can be armed the moment someone picks a row, and why no row was
+picked here: choosing one is R1's frame-time call and R1 has no GPU (OQ-51). One correction made on the
+way: the reference is the ceiling-free *hierarchy* render, not an uncullled one — at 2.07 million pixels the
+difference is minutes of runtime for no difference in the picture.
