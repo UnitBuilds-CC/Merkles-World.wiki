@@ -1257,3 +1257,44 @@ presentation floats and nothing hashes them, so the agreement is not a P1.5 clau
 S3's list. What it establishes is that the ordering rule is compiler-independent — a WGSL twin has no
 rounding excuse for disagreeing, and the deleted-geometry bug above was a real bug, not one machine's
 arithmetic.
+
+## The hierarchy moves inside the region, and the demo now pays for it (2026-10-13)
+
+`cull_probe` priced ADR-024's ray-level descent on one tree and `region_cost` priced what a per-region bound
+saves across cells. Neither priced the case a streamed world actually is: a cell spread wide enough that
+**its own cover sphere swallows the frustum** — the `cull_probe` rows that prove 0.0% of rays empty — so the
+coarse test does nothing and the children are all that is left. `stream::render_bnb` now asks the descent of
+each region's tree, in that region's coordinates from that region's eye (the same ordering rule as the fix
+above: a bound table is a statement about the tree's frame, not the world's), and
+`render_with_tables(cull::counting_bounds)` runs the identical walk that prunes nothing, so the saving is a
+measured difference rather than an argument. One cell, a 64x48 grid, 3,072 rays:
+
+| ridge | nodes | plain evaluations | with the descent | rays proved empty | node work avoided |
+|-------|-------|-------------------|------------------|-------------------|-------------------|
+| 9 spheres, spacing 1.2 | 17 | 229,888 | 5,632 | 0 → 2,336 | 85.6% |
+| 9 spheres, spacing 8.0 | 17 | 283,884 | 876 | 0 → 2,948 | 97.4% |
+| 33 spheres, spacing 8.0 | 65 | 283,884 | 876 | 0 → 2,948 | 96.4% |
+| 65 spheres, spacing 6.0 | 129 | 294,912 | 11,904 | 0 → 2,948 | 96.0% |
+
+Three readings. The prize is bigger than node work: a ray the cell's cover sphere permits but no child can
+reach is proved empty *before the march starts*, so it is charged nothing — the evaluation column moves, not
+only the visit column. Cost stops tracking the world and starts tracking the neighbourhood: 33 spheres cost
+exactly what 9 spread spheres cost, the same 876 evaluations, because 24 of them are never entered. And it
+is not free or universal: the tight row buys 85.6% instead of 97.4%, every frame pays a bound table per
+selected region (O(nodes), once per frame rather than per ray), and none of this is a frame time — R1 still
+waits on a device (OQ-51).
+
+Step 9 of the boot marches its three-cell world both ways and asserts the two pictures are one pixel for
+pixel: **174,881 charged evaluations and 1,039 rays proved empty** by the cell bounds, against **57,665 and
+2,260** with each region's children asked. The hero's `t = 3.0070` did not move, and no hashed value did
+either — EPOCH_0, REGIONS, SLOT_TABLE and the re-entered REGION_0 still agree with doc 03, and the WASM leg
+still matches the native build line for line. Only the whole-output digest moved (`d66eff19…` →
+`594a8b1cc9add7d2…`) because a printed line grew; `docs/evidence.json` carries the new value with the old one
+superseded and the reason attached, which is what the CI browser and JavaScriptCore legs now print.
+
+The test that owns the law is one-directional: pixels, depth and hits equal, evaluations and proved-empty
+rays allowed to move only in the safe direction. Its first version asserted evaluations *equal* — saving
+confined to node visits — and failed, which is the measurement correcting the expectation rather than the
+code. CI's Format step caught a second mistake on the same unit: the boot was edited after the last
+`cargo fmt`, so a local clippy-and-test pass was green while all three runners went red. A local pass is not
+the trunk gate.
