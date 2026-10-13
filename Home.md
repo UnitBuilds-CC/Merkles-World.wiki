@@ -7,10 +7,10 @@ written by LLM agents or modders, never modelled or textured.
 
 **No 3D modelling. No textures. No mesh pipeline. No per-tick chunk simulation.**
 
-> **Status: Phase 0 in progress.** The architecture is fully written down, and its internal
+> **Status: Phase 0 largely closed, Phase 1 in progress.** The architecture is fully written down, and its internal
 > contradictions are catalogued rather than hidden: nine registered SPEC conflicts (4 locked,
 > 4 proposals, 1 open — SPEC-09, the conflict that had blocked freezing the coordinate and
-> delta-record contracts, was closed on 2026-10-11 by [ADR-029](Decision-log)) plus 48 open
+> delta-record contracts, was closed on 2026-10-11 by [ADR-029](Decision-log)) plus 61 open
 > questions. The first code has landed: a cargo workspace, the `contracts/` surface
 > (A-01 coordinates and **A-10 tree shape — both frozen**, the latter on 2026-10-12 by
 > [ADR-030](Decision-log); A-03 delta record, A-08 `ActionTx`, A-09 error taxonomy, A-02
@@ -29,11 +29,11 @@ written by LLM agents or modders, never modelled or textured.
 > licensed **MIT OR Apache-2.0**, and [ADR-026](Decision-log) (`wgpu`), [ADR-028](Decision-log)
 > (BLAKE3-256) and [ADR-030](Decision-log) (the tree shape) are signed off — the decisions that let
 > engine code start, with BLAKE3 the workspace's first external dependency. Still missing from the
-> pitch demo: a *drawn* scene (no WGSL, no GPU upload, no culling), macro simulation, compaction, and
-> gate P1.5's fourth **device** — a real browser on an M1. Running the roots *inside* a WASM engine
+> pitch demo: a *drawn* scene on real hardware — no GPU upload and no frame timing yet, which is OQ-51 (one CC0-1.0 licence inside `wgpu`'s tree, and it cannot be feature-trimmed away), macro simulation, and the frame-0 **visibility** of a committed edit (OQ-47's naming, waiting on OQ-50's voxel-span ruling). Culling is no longer among them: enclosure, per-node bounds, a ray-level descent and tiling are landed and measured; compaction landed as a root-preserving transform (its frequency is the open OQ-49); and a WGSL master interpreter matches the CPU reference within 0.0001 world units wherever a CI runner has a device — on the open spike branch (PR #1), unmerged pending exactly that licence call. Still missing, and unchanged:
+> gate P1.5's four **devices** — the N2600, the RTX 3060 box, the Linux-Mesa machine, and a real browser on an M1. Running the roots *inside* a WASM engine
 > turned out not to need the export-lint decision after all: the engine builds for `wasm32-wasip1` on
 > every CI architecture, runs under a WASI host, and prints roots identical to that runner's own native
-> build — `parity ok on arm64` and `parity ok on x86_64` twice, 13 lines identical each, run
+> build — `parity ok on arm64` and `parity ok on x86_64` twice, 13 lines identical each at that run, which is historical — the boot block is 18 lines today and hashes to db71f8a0bf5818d6…, what docs/evidence.json publishes and every CI leg reproduces. That run,
 > `38270620391` — with no export and no `unsafe` written in this repository. That decision stays open, and
 > still governs mods exporting functions a host calls. See
 > [Roadmap & status](Roadmap-and-status) and [Open questions](Open-questions).
