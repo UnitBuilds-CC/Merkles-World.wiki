@@ -357,3 +357,27 @@ same total work. What it changes is *which pixels are drawn at a given ceiling*,
 `stream::budget_in` or budgeted and unbudgeted frames stop being comparable. That is a contract call, not a
 refactor: **option (a)** harvest first and re-pin the prefix tests, or **option (b)** keep the present
 contract — a ceiling buys `budget ÷ (max_steps + 1)` rays, worst case, however cheap they turn out.
+
+## OQ-62 — is the toolchain a pinned version or a moving target? (2026-10-13)
+
+`rust-toolchain.toml` asks for `channel = "stable"`, which is not a version. CI lints with whatever stable its
+runner image carries (1.99 as of today); a workstation lints with its own (1.92). A newer clippy is a **superset
+of lints**, and with `-D warnings` the gap becomes a build failure on the other machine. Twice on 2026-10-13 a
+commit that passed every local check red-trunked clippy on all three architectures — first a `chunks_exact_mut`,
+then a constant-size `chunks_exact(3)` that the newer lint wants written as `as_chunks::<3>().0`. Neither was
+reproducible locally, which is the definition of a discovery process nobody designed.
+
+Nothing hashed depends on the answer: gates C2/C3/P1.5 are about cross-target *behaviour*, and the toolchain
+file says so out loud. So this is a process decision, and it has three shapes:
+
+- **(a)** pin an exact stable in `rust-toolchain.toml`, so CI and every agent lint the same rule set, and raise
+  it deliberately when it moves — the only option that makes two machines comparable, and the one that touches
+  the manifest's `rust-version = "1.92"` claim about the floor the project supports;
+- **(b)** keep `stable` and accept the lag, with the mitigation made procedural: `tools/local_gate.sh` runs the
+  trunk checks in CI's order and prints local rustc/clippy against the CI run's, so a differing pair of version
+  lines warns the pusher that CI's lint set is larger;
+- **(c)** pin in the workflow and leave the file alone, which hides the difference instead of removing it.
+
+Shipped so far is the procedural half of (b); the call between (a), (b) and (c) belongs to whoever owns the
+toolchain story, because the honest cost of (a) is that the MSRV line in the manifest stops being a claim about
+whatever the developer's machine happens to have.

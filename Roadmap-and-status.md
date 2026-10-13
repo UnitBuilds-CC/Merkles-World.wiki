@@ -1706,3 +1706,22 @@ clippy — and failed clippy 1.99 on all three gates architectures for a constan
 newer lint demands `as_chunks::<3>().0`. This laptop's clippy has no such lint. Fixed in `a1948a0`, trunk green
 again. For lints, CI's clippy is ahead of yours; local green is not trunk green, and this has now cost a red
 trunk twice with the same shape.
+
+## The lint lag has a cause, a procedure and a question (P1.5 honesty — 2026-10-13)
+
+The cause is not an agent's stale machine: `rust-toolchain.toml` asks for `channel = "stable"`, which is not a
+version. CI resolves whatever stable its runner image carries — 1.99 as of today — and a workstation resolves
+its own (1.92 here). A newer clippy is a **superset of lints**, and with `-D warnings` that gap is a build
+failure nobody can reproduce locally. Both of today's red trunks came from that mechanism.
+
+Two responses, deliberately split by who owns them:
+
+- **Procedure (shipped):** `tools/local_gate.sh` runs the trunk checks in CI's order — `fmt --check`, `clippy
+  --all-targets -D warnings`, `cargo test --workspace`, docs integrity, the docs-checker's own self-test, and
+  the AS2 gate logic — stops at the first failure, and prints the local rustc and clippy against what the most
+  recent CI run reported. Measured on this workstation: six steps ok on 1.92/clippy 0.1.92, and where the CI
+  version cannot be fetched the line says so instead of implying agreement. If the two version lines differ,
+  CI's lint set is larger than the one that just passed.
+- **Question (filed as OQ-62):** pin an exact stable in the toolchain file, keep `stable` and live with the
+  lag, or pin in CI alone. Pinning interacts with the manifest's `rust-version = "1.92"`, so it is a toolchain
+  story decision rather than a commit an agent should make quietly. The register now holds 62 open questions.
