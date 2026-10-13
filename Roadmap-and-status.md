@@ -1172,3 +1172,23 @@ compiler rejects on — which is why AS5 can be armed the moment someone picks a
 picked here: choosing one is R1's frame-time call and R1 has no GPU (OQ-51). One correction made on the
 way: the reference is the ceiling-free *hierarchy* render, not an uncullled one — at 2.07 million pixels the
 difference is minutes of runtime for no difference in the picture.
+
+## Pop-in becomes a frame count: the ceiling spread across frames, losslessly
+
+`render_bnb_refined` (commit `2ec471a`) spends a frame's ceiling over several frames: existing pixels stay,
+the ceiling is charged only on what is still `NOT_DRAWN_DEPTH`, and the walk resumes where the last cut
+stopped. The legitimacy test is byte identity — a frame finished across passes equals one finished at no
+ceiling, cumulative hits land on the single-pass count, coverage strictly grows, no pass overruns
+(`tests/budget.rs`). A budget that changed the picture would be a rendering mode, not a schedule.
+
+That converts gates R3 and P1.4's "no **visible** pop-in" into a number available before any display exists.
+Demo region, ceiling = 1/4 of the culled frame's charged work:
+
+| Scan order | Frames to complete | First frame's share of the hits |
+|---|---|---|
+| `CentreOut` | **5** | **25.1%** |
+| `TileMajor` | 9 | 1.4% |
+
+Same ceiling, same field, same march — the order alone is a 5x difference in when the subject appears,
+which is why centre-out is the default for transitions. The word "visible" still waits on a display, and
+the display on the `wgpu` licence decision (OQ-51); what no longer waits on either is the count.
