@@ -1631,3 +1631,12 @@ its refusal *after* the verdict line and still returned 0, which is a green run 
 record carries `host` and `os` beside the verdict, because which machine a label names is a claim the harness
 cannot verify: the record this workstation printed says `M1-browser`, `host Ian-Dell`, and is honest about
 being neither.
+
+**The checker is checked too** (`6d43db4`, CI `38403614341`). Those rules are all rules about absence — a row
+with no digest, a count nobody verified, a target that stopped being listed — and an absence rule is satisfied
+just as happily by a checker that stopped working. `tools/check_docs_selftest.mjs` copies the tree to a temp
+directory, plants each of the ten violations in turn, requires the validator to report every one, then requires
+the restored copy to report nothing (ten "must fail" cases would also be passed by a checker that always fails).
+Measured in CI's docs job, read from its log rather than from its badge: baseline clean, `caught:` ten times,
+`OK: all 10 planted violations are caught`. And the suite was itself falsified — with the stale-digest rule
+sabotaged to accept anything it prints `NOT CAUGHT` and exits 1.
