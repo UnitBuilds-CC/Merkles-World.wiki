@@ -1833,3 +1833,17 @@ ran, since a leg can pass by skipping, on one runner of three, or against an emp
 rebuild or hash what it compares, because a stale module once fabricated a gate finding; CI runs are selected by
 `headSha` and their status starts at `queued`; and these files are CRLF, which in a scripted edit nearly
 deleted a register row and left a bash parser blaming the wrong character.
+
+## A flake tested the cross-machine guard for free (AS2, ADR-025 — 2026-10-13)
+
+`frame_cost` and `pop_in` publish figures the docs quote — the `steps × nodes` frame-cost law, and the
+single-tree 25.1% centre-out against 1.4% tile-major — and neither ran in any CI step. Both were run locally
+first (exit 0, values matching the quotes) and then wired in as informational steps at `438ffb16`.
+
+That push went red on `asset bytes on ARM64 macOS` and on `asset bytes agree across machines (AS2)` — jobs the
+commit does not touch. Re-running the failed jobs came back all green on attempt 2, so it was a runner flake.
+Two things follow. A red trunk you did not cause is still yours to resolve: re-run, confirm, then report —
+reverting a correct change to silence an infrastructure failure would have reopened the coverage gap and buried
+the cause. And the cascade was itself informative: with one of three legs missing, the AS2 job **refused** to
+conclude that the machines agree instead of quietly comparing the two that ran. That is the fail-closed
+behaviour the vacuous-green rules were written for, observed for free by a flaky runner.
