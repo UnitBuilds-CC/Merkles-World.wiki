@@ -1783,3 +1783,20 @@ the half-open span `[x, x+1) x [y, y+1) x [z, z+1)`, centre at `+0.5`, one cite 
 and future base terrain (ADR-021). It is written as a section under the register — giving a proposal its own
 question id is the exact mistake OQ-61 was opened over — and it is applied nowhere, because the ruling is the
 Architect's and no code converts a voxel to world space yet, so no subsystem has voted.
+
+## One command records a device run — and it found a latent break in the checker's own tests (P1.5, S3 — 2026-10-13)
+
+`tools/record_device_run.sh` takes the JSON line a device printed and does the bookkeeping in one place: the
+label must be a real register row, an `agrees` record must carry the **current** boot digest, a hex commit, a
+date and legs including `native` (plus `browser` for `M1-browser`), the derived `N of 4 named targets have
+reported` count moves in docs/11 and README in the same step, docs integrity gets the last word, and a failing
+validator restores all three files. It is a dry run unless `--apply`.
+
+Two bugs came out of running it rather than reading it. Its first version read the node verdict after stripping
+the `OK|` prefix, so the field names shifted one slot and it proposed bumping the prose to **4 of 4** for a
+single agreeing row — the restore path caught it before anything was left behind, which is the behaviour it was
+written to have. The second was worse and independent of it: **two of the checker's fourteen self-test cases
+hardcoded the counts 0 and 1**, so the moment a device genuinely reported 1 of 4 the violation they plant would
+have been the truth, and CI would have failed on exactly the day the gate advanced. Both cases now derive their
+numbers from the register under test — proven green against a 0-of-4 register and a mutated 1-of-4 one, 13
+planted violations caught either way.
