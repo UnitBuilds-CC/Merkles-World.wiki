@@ -281,4 +281,13 @@ The three ways out, none of them this module's call:
   its own cross-target story;
 - (c) declare the deep world out of scope for Phase 1 and record this measured failure as the reason.
 
+The numbers the choice turns on are measured now (`examples/deep_zoom.rs`, printed by CI on all three
+architectures and identical digit for digit): the *frame* is distance-invariant — 4,096 of 4,096 hits and a
+0.000000 depth delta at every cell from 0 to 2^28 + 1, world 1.0995e12 — while *placement* is what fails. An
+`f32` origin stops being able to name a fraction of a voxel at 2^24 world units (cell index 4,096, ulp 2.0),
+and from cell index 2^24 the index conversion itself rounds, wrong by a whole region at 16,777,217. Third
+figure, for R5: an `f32`'s ulp crosses 1e-6 near 16 world units, so the gate's tolerance only exists in
+camera-relative arithmetic at all. The dangerous property is the silence — a misplaced region renders
+perfectly, so no test on the picture can catch it; only a contract number can.
+
 (a) is a contract number and (b) is a doc-02 amendment, so both belong to the Architect.

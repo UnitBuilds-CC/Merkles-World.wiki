@@ -1228,3 +1228,32 @@ half rested on a probe that stopped at 12,288 units, where the ulp is 0.00049 an
 The remaining question — how far from world zero an `f32` render path may go, and whether that number
 belongs in `contracts` — is **OQ-58**, and it is the Architect's. R5 stays met in part: the gate is about an
 image on a display, and there is no device yet.
+
+The same example then answers the question the fix left open. Sweeping the cell index from 0 to 2^28 + 1 —
+world zero to 1.0995e12 — every row returns **4,096 of 4,096 hits with a depth delta of exactly 0.000000**:
+with the subtraction ordered correctly the frame does not care where in the world it sits, because the eye
+and the cell origin cancel exactly and `t` never sees a large number. What degrades is *placement*, which is
+the quieter failure:
+
+| cell index | world origin | origin − exact `i64` (voxels) | `f32` ulp there (voxels) |
+|------------|--------------|------------------------------|--------------------------|
+| 1 | 4,096 | 0 | 0.0005 |
+| 4,096 | 16,777,216 | 0 | 2.0 |
+| 244,140 | 999,997,440 | 0 | 64.0 |
+| 16,777,217 | 68,719,476,736 | −4,096 | 8,192.0 |
+| 268,435,457 | 1,099,511,627,776 | −4,096 | 131,072.0 |
+
+So the two thresholds are 2^24 **world units** (cell 4,096), past which an `f32` origin cannot name a
+fraction of a voxel, and 2^24 **cell index**, past which the index conversion itself is wrong by up to a
+whole region. Nothing in a frame reports either: the picture stays perfect while the shape sits somewhere
+*near* where the ledger says it is, which is why the number belongs in a contract rather than in whichever
+subsystem notices first. The third figure is R5's own — an `f32`'s ulp crosses 1e-6 near 16 world units, so
+the gate's tolerance is unreachable in absolute coordinates beyond that, and camera-relative arithmetic is
+the only thing that makes it reachable a billion units out.
+
+The sweep runs in CI on all three architectures (step `Deep zoom, four coordinate regimes`, run
+`38332751812`) and the runners print the same table digit for digit. Stated narrowly on purpose: these are
+presentation floats and nothing hashes them, so the agreement is not a P1.5 clause and adds no device to
+S3's list. What it establishes is that the ordering rule is compiler-independent — a WGSL twin has no
+rounding excuse for disagreeing, and the deleted-geometry bug above was a real bug, not one machine's
+arithmetic.
