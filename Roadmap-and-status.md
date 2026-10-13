@@ -1388,3 +1388,20 @@ it rather than reading it - a filename that collapsed both variants onto one fil
 vacuous, and it had already merged once as green), and a Windows step that inherited PowerShell until it
 asked for `shell: bash`. Neither the harness nor this axis is gate P1.5's remaining clause: the four named
 machines still have to run `tools/s3_device_check.sh`.
+
+## x86 codegen level cannot move the boot output or the asset bytes (P1.5, S3, AS2 — 2026-10-13)
+
+The four machines in gate P1.5 differ in real instruction sets: the N2600 has no AVX2 and no FMA, while a
+desktop box on the same list has both. `tools/cpu_codegen_parity.sh` asks the question without owning the
+silicon — build the engine and the asset compiler at the default target and again at `-Ctarget-cpu=x86-64-v3`,
+then compare. Boot digest `3c67db5f51644de6…` (the published one) and the compiled `knot.ron` stream
+`52b85b4b13e5429a…` are **identical in both builds**: no hashed value, and no serialized asset byte, depends
+on vector width or FMA contraction. CI runs it as a step in the WASM job (run `38361528310`, green).
+
+Why the harness refuses to be vacuous: the first attempt at this check "reported" a mismatch that was really
+a build failure whose empty output got hashed — `e3b0c442…` is the hash of nothing and it looks like a value.
+A failed build, an empty boot, or an empty `.bin` now exits 2 (harness could not run) rather than producing a
+comparison, and every variant is checked against the baseline build so a run that rebuilt nothing cannot pass.
+Same lesson the SIMD harness taught a few minutes earlier, where a filename collapsed `+simd128` and
+`-simd128` onto the same file and the "three-way" check hashed one module twice — and had already merged as
+green.
