@@ -1904,3 +1904,32 @@ Vulkan 1.4 visible to `vulkaninfo`, after also needing `ian` added to the `rende
 `VK_LOADER_DEBUG=all` set correctly inside `sg render`: it never reaches libvulkan. That is an
 ash/`dlopen`-level question, still open. And this session's laptop turned out to be a **GeForce MX250**, below
 docs/04's "mid-range dGPU" bar, so its numbers are labelled, not quoted as the gate's answer.
+
+## The first GPU measurement, and it is a design verdict rather than a pass (R1, R2, S4, ADR-012 — 2026-10-13)
+
+`crates/gpu/examples/frame_curve.rs` measures the one quantity that can run on a device today — the A-07 WGSL
+master interpreter at **one field evaluation per pixel** on a three-node tree — and times it two ways, because
+the two costs are not interchangeable: hand-off to the queue, and completion including the copy-back a harness
+needs to look at a result.
+
+| device | 1080p submit-only | 1080p with read-back |
+|---|---|---|
+| GeForce MX250, Vulkan (this bench) | 0.137 ms | **91.35 ms** |
+| Apple Paravirtual, Metal (CI's ARM64 runner) | — | 54.97 ms |
+
+Against R1's 16.67 ms budget for a *whole* frame, the reading is not "close, needs optimisation" — a renderer
+that computes distances on the GPU and copies them to the CPU every frame cannot meet R1 on this class of
+hardware whatever the shader does, so the march has to live on the device. That is ADR-012's design restated as
+a number instead of an intention.
+
+Two guards came out of running it rather than writing it. `Interpreter::open()` prefers the software adapter on
+purpose (the agreement check wants identical results across CI architectures and a laptop), which meant the
+first timing run silently measured the Microsoft Basic Render Driver — a CPU — so `open_hardware()` exists, and
+it **retains** non-CPU adapters rather than merely ranking CPU last: the Windows runner has nothing else, and
+would otherwise have reported a software rasteriser as a GPU result. It now prints `SKIP frame_curve: no device`
+there and on Linux, benches on macOS, and the whole run is green at `226e8b2`.
+
+What the number is **not**: not a march (~45.5 evaluations per pixel measured on the reference), not culled, not
+a BVH, not the gate's mid-range dGPU, and never hashed (ADR-017; R4 is informational). R2 stays unmeasured — it
+needs continuous terrain editing inside a running frame loop, which is the edit-to-geometry step OQ-50 still
+gates.
