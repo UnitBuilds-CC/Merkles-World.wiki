@@ -1689,3 +1689,20 @@ All three CI architectures print the identical line — `256x192, all 147456 byt
 1720 of 49152 rays found surface` — which is presentation-byte agreement across vendors. It is informational:
 the objective's remaining clause is about *hashed* state on the four named devices, and this is neither hashed
 state nor those devices.
+
+## The boot writes its own three-cell frame on request (P1.7 demo — 2026-10-13)
+
+`cargo run --release -p engine -- --frame-ppm` hands step 9's `world_frame` — the frame the shipped binary
+already asserts equal to the descent's picture — to a 256×192 PPM, nearest-neighbour upscaled from the marched
+64×48 because two cells meeting is not legible at that size. It is the boot's own path rather than an example,
+so nobody has to trust a second copy of the demo's geometry to see what the demo drew. Verified by reading the
+file back and asking it to agree with the march: `259 of 3072 rays found surface, every byte equal to the frame
+in memory` — the same 259 the region line beside it prints. Opt-in, not a second march, and the default boot
+still hashes to the published `db71f8a0bf5818d6…`, so nothing anyone cites moved. The flag is filtered out of the
+asset-path argument, or `engine --frame-ppm` would try to load a file named after an option.
+
+**How it red-trunked, and the lesson is old:** the first version was green on every local check — build, tests,
+clippy — and failed clippy 1.99 on all three gates architectures for a constant-size `chunks_exact(3)` where the
+newer lint demands `as_chunks::<3>().0`. This laptop's clippy has no such lint. Fixed in `a1948a0`, trunk green
+again. For lints, CI's clippy is ahead of yours; local green is not trunk green, and this has now cost a red
+trunk twice with the same shape.
