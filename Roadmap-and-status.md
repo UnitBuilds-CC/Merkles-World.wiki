@@ -1660,3 +1660,19 @@ every other check added today: deleting three suites from a saved tally produces
 `MISMATCH: the run measures 161 tests in 27 suites while the docs publish 194 tests in 30 suites` and exit 1.
 The parser's own first draft read the word `passed` instead of the number before it — caught by running it once,
 which is the only way anything in this section has ever been caught.
+
+## The written frame is now tied to the march that made it (R5, P1.7 — 2026-10-13)
+
+`raster_probe` renders a 320×240 grid and hands the pixel buffer to a PPM in the temp directory — the demo's one
+viewable artifact. It printed the path and the size and asserted nothing about the file, so the bytes a person
+would open were never compared with the frame the marcher produced.
+
+Now the example reads the file back and requires every pixel byte to equal the frame in memory, then requires
+the depth buffer's surface count to equal the march's own `stats.hits`. Measured, and printed by CI's own log on
+the Linux runner: `all 230400 bytes equal the frame in memory, 51444 of 76800 rays found surface, matching the
+march's own count`.
+
+The statistic's own first draft is the lesson here: it counted pixels that are *not pure black* and returned
+**76,800 of 76,800**, because the sky is a gradient — a number that cannot disagree with any world. It was
+caught by reading what it printed, not by checking whether the step was green. When adding a measurement, ask
+which wrong world would make it change.
