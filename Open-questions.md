@@ -381,3 +381,29 @@ file says so out loud. So this is a process decision, and it has three shapes:
 Shipped so far is the procedural half of (b); the call between (a), (b) and (c) belongs to whoever owns the
 toolchain story, because the honest cost of (a) is that the MSRV line in the manifest stops being a claim about
 whatever the developer's machine happens to have.
+
+## OQ-50 — measured, and the frozen contract already answers it (2026-10-13)
+
+The question was which world span a voxel coordinate names: the half-open cube `[i, i+1)` or one *centred* on
+the integer. No doc says, and choosing inside whichever subsystem asks first is the AGENTS.md §9 escalation — so
+`crates/render/examples/voxel_span_oq50.rs` measures both candidates against arithmetic that is already frozen.
+
+Over 28 probe indices covering every region boundary within ±3 regions:
+
+| convention | voxels touching more than one region | disagreeing with `region_key()` |
+|---|---|---|
+| A `[i, i+1)` | **0** | **0** |
+| B `[i−0.5, i+0.5)` | **10** | **10** |
+
+`region_key()` *is* `i >> 12`, and its own comment says region 0 is `[0, 4096)`. A centred cube at every
+`i = k·4096` therefore has half its volume in the region below the one its own index maps to — not a style
+objection but a contradiction with gate C1.
+
+How visible is the difference? At 2 units a half-unit offset moves 85 of 3,072 pixels for an interior voxel and
+365 for a boundary one, worst depth shift under 0.001 units with both frames reporting 484 surface rays; at 32
+units it is 4 pixels, at 128 it is 0. So the choice is nearly invisible in the picture and decisive in the
+arithmetic.
+
+The instrument names no winner: the ruling is the Architect's, and it binds doc 07's collision and any future
+base terrain as much as the renderer. It runs as a CI informational step — verified from the runner's log, not
+the badge — so the quoted numbers cannot rot.
