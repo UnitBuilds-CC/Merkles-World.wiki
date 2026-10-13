@@ -301,6 +301,15 @@ profile, so the debug-versus-release equality stays a hand-measured note on gate
 evaluated scene with thirteen kinds is still not a drawn one - no WGSL, no BVH, no culling, so R1 and
 R2 remain unmeasured and gate P1.5 still reports three architectures rather than its four devices.
 
+One axis of the fourth device was reachable from CI, and is now checked: `blake3` picks its implementation
+at runtime from CPU features, and one of P1.5's four targets is a **Celeron N2600** — an SSE2-era chip that
+will never execute the AVX2 path. CI therefore runs the published A-10 root vectors again under blake3's
+`pure` (scalar) build, on all three architectures: the fifteen digests are unchanged, so an
+ISA-dependent hash is no longer a failure class S3 has to discover on the machine. Stated precisely,
+because it is a proxy and not the device: this removes "we hope SIMD and portable agree" from the list of
+things the N2600 run could still reveal; it does not run on the N2600, and the gate stays at three
+architectures until that hardware reports.
+
 ## The asset pipeline writes a file now
 
 `crates/assetc` lowers an authored `Shape` into A-07's records (earlier note) and now serialises them:
