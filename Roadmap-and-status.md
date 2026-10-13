@@ -1441,3 +1441,25 @@ gate is asking anyone to boot, and a harness that wastes a Celeron's afternoon g
 
 A self-correction worth recording: while wiring this up I nearly added a CI step running a probe that is
 already in CI twice over. Checking before pushing caught it; the fix was a revert, not a merge conflict.
+
+## What the GPU spike measured in CI, and why R1 still cannot be measured there (S9, R1, ADR-026)
+
+PR #1's adapter probe and WGSL-agreement steps ran on all three CI architectures (run `38272893103`). The
+result is the reason gate R1 is not a code gap:
+
+| runner | adapters visible | device opened? | what that can and cannot prove |
+|---|---|---|---|
+| ARM64 macOS | `Apple Paravirtual device`, Metal, IntegratedGpu | yes | WGSL runs and agrees with the CPU reference; a paravirtual GPU is not a frame-budget measurement |
+| x86-64 Windows | `Microsoft Basic Render Driver`, Dx12, **type Cpu** (only adapter) | yes (software) | same: validates the shader, cannot time a frame |
+| x86-64 Linux | none | no | the step prints `No device means no frame curve: gate R1 cannot be measured here` and skips, by design |
+
+With a device, the A-07 WGSL master interpreter matched `crates/render` on **all thirteen implemented kinds
+within 0.0001 world units** (widest `twist`, 0.000001; 729 sample points per kind) - the contract's "two
+implementations, one answer" claim, now executed rather than asserted, and labelled presentation-only: not
+P1.5, not R4, not R1.
+
+S9's cost half, measured on a Windows x86-64 host before the PR: third-party packages **34 -> 104** (66 new),
+cold build **132 s**, `target/debug` **1,160 MB -> 1,904 MB**. What it settles is that the abstraction's price
+is known and that `cargo-deny` rejects exactly one licence in it - `hexf-parse`, CC0-1.0, via `naga`,
+arriving through the SPIR-V/DXIL backend paths so no feature trim removes it for a desktop build. The frame
+curve S9 was finally asked to produce needs a real GPU: hardware, then OQ-51.
