@@ -1590,3 +1590,15 @@ Re-run on the same Windows x86-64 host: module `3b841513d6f3a6cc…`, 284,779 by
 first attempt, browser digest equal to the native boot and to `docs/evidence.json`, exit 0. The Safari leg
 reports `SKIPPED(not-macos)` here, which is the honest answer on this machine and the reason the inventory
 line exists.
+
+**CI now runs the same script** (repo `1581db3`, run `38400699273`, all jobs green). The `browser-execute`
+job's inline Chromium step was a second copy of the same comparison — the fork rule this project states about
+marchers applies to harnesses too — so the job calls
+`MLWS_ENGINES=chromium MLWS_SKIP_BUILD=1 MLWS_NATIVE_OUTPUT=host.txt bash tools/browser_parity_check.sh` and
+keeps the two guards the script leaves to its caller: the closing-marker check and the declared-vs-measured
+comparison against `docs/evidence.json`. A leg returning status 2 prints a loud `SKIP` rather than reddening
+trunk, because a runner without a browser is a fact about the image, not about the floats. Read from the logs
+rather than from the green badge, all three runners drove a real browser: `db71f8a0bf5818d6…` from Chrome on
+Windows (`890086d4f784ff67…` module), on ARM64 macOS (`4b05122c8819297f…`) and on x86-64 Linux
+(`214a2a7d25ee91e8…`) — the module hashes differ per platform because each runner builds its own, and the
+digest the boot prints does not.
