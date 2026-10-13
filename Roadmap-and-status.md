@@ -1759,3 +1759,27 @@ it before a push rather than after.
 Measured three ways on this workstation: the honest run exits 0 at `db71f8a0bf5818d6…`; a manifest pointing at
 the superseded `7c71da7c…` exits 1; a manifest with no claim to read exits 2. A check that cannot measure is
 never allowed to report a pass.
+
+## Preflight, a reconciled exit table, and OQ-50 drafted for approval (P1.5, S3 — 2026-10-13)
+
+**`s3_device_check.sh --preflight`** answers "what can this machine actually check?" in 1.7 s without building:
+cargo and rustc versions and host, the `wasm32-wasip1` target, node, a browser binary, `safaridriver` on macOS,
+the sha256 tool, and which of doc 03's four vectors it found — exiting 2 when even the native leg is impossible.
+The N2600 is the slowest box the gate names and the release build is the expensive part of the command, so
+discovering afterwards that node is missing spends a compile to learn the legs were skipped anyway. Its own
+output also surfaced a defect: the header line a device run is asked to paste re-prefixed every field of
+`rustc -vV`, duplicating the host line and emitting `rustc: binary: rustc`. Now it prints version and host.
+The `MISSING` branches have not been exercised — this machine has every tool — so a bare box is their first
+real test, and that is said rather than implied.
+
+**docs/11's Phase 1 exit table was a day behind its own work.** Four rows now state what is measured: P1.5 as
+`0 of 4 named devices reported` (a checked register rather than a paragraph), P1.7's frame-visibility blocker as
+measured rather than open, the scene row as two viewable artifacts CI compares byte-for-byte against the march,
+and a heading dated for the reconciliation. Citations were re-derived from `git log`, because the first draft
+credited `--frame-ppm` to two commits that were not it.
+
+**OQ-50's ruling is now a paste, not a drafting task.** docs/13 carries the proposed doc-02 row: a voxel names
+the half-open span `[x, x+1) x [y, y+1) x [z, z+1)`, centre at `+0.5`, one cite for renderer, doc 07 collision
+and future base terrain (ADR-021). It is written as a section under the register — giving a proposal its own
+question id is the exact mistake OQ-61 was opened over — and it is applied nowhere, because the ruling is the
+Architect's and no code converts a voxel to world space yet, so no subsystem has voted.
