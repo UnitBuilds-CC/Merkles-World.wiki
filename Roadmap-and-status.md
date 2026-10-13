@@ -1372,3 +1372,19 @@ on has been narrowed considerably.
 Two honest limits. The comparison is **not yet a CI step** - it is documented with its exact commands so the
 next harness addition has a target - and none of this is the user's hardware: the N2600, the RTX 3060 box,
 the Linux-Mesa machine and the M1 browser itself still have to run `tools/s3_device_check.sh`.
+
+## SIMD-invariance is now checked per architecture in CI (P1.5, S3 - 2026-10-13)
+
+`tools/wasm_simd_parity.sh` builds the engine for `wasm32-wasip1` with `+simd128` and, in the single-runner
+job, with `-simd128` too, runs each under Node's WASI, slices the boot block from the header to
+`// boot complete`, and hashes it. The job matrix adds one `+simd128` leg per OS; each runner already diffs
+its default module against its own native build, so invariance follows transitively without a second
+rebuild. Run `38360391644` prints the verdict four times - Linux, Windows, ARM64 macOS and the full check -
+with the boot block at 17 lines and sha256 `496a4dfadf084698…` in every configuration.
+
+It is a check, not a printout: exit 1 on disagreement (proven by tampering one digit of a depth and watching
+it report the line and fail), exit 2 when node or the wasm target is missing. Two bugs were found by running
+it rather than reading it - a filename that collapsed both variants onto one file (making the "full" check
+vacuous, and it had already merged once as green), and a Windows step that inherited PowerShell until it
+asked for `shell: bash`. Neither the harness nor this axis is gate P1.5's remaining clause: the four named
+machines still have to run `tools/s3_device_check.sh`.
