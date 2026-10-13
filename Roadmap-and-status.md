@@ -1550,7 +1550,7 @@ untouched, nothing pushed to the PR — with these results:
 | what was checked | result on the merged tree |
 |---|---|
 | build | clean |
-| `cargo test --workspace` | **199 tests, zero failures** |
+| `cargo test --workspace` | **199 tests, zero failures** — trunk's 194 plus the branch's own five in `crates/gpu/tests/wgsl_validates.rs`, so this is the merged tree's count, not a new trunk baseline (trunk is still 194 in thirty suites) |
 | `cargo clippy --all-targets --all-features -- -D warnings` | **clean** |
 | WGSL ↔ CPU reference, all 13 implemented kinds | **within 0.0001 world units**, widest `twist` at 0.000001 (Microsoft Basic Render Driver, Dx12) |
 | the CC0-1.0 licence chain | **unchanged** — `hexf-parse` ← `naga` ← `wgpu-core`/`wgpu`, still not feature-trimmable |
