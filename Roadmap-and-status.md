@@ -1427,3 +1427,17 @@ SIMD-on and SIMD-off onto the same file, so the three-way check hashed one modul
 while structurally unable to fail**. Three of the four holes found today were in harness code written that
 same session. Verify a harness by running it and reading the paths it prints — and select CI runs by commit
 SHA, because `gh run list --limit 1` immediately after a push returns the previous commit's run.
+
+## The device command gained an opt-in ISA axis (P1.5, S3 — 2026-10-13)
+
+`tools/s3_device_check.sh --codegen` now asks the second question each of gate P1.5's machines can differ on
+in one pass: not only "does this box reproduce the published roots" but "does its output move when the same
+source is compiled at a different x86 codegen level" (baseline vs `x86-64-v3`, i.e. without and with AVX2+FMA
+— the actual gap between the N2600 and the RTX 3060 box). Verified end-to-end on a Windows x86-64 host before
+shipping: exit 0, WASI leg agreeing line for line, and `this machine's output does not move across x86 codegen
+levels`. `--help` prints usage, an unknown option exits 2 rather than being ignored, and the default run is
+unchanged — the flag is opt-in because a second full release build lands hardest on the slowest machine the
+gate is asking anyone to boot, and a harness that wastes a Celeron's afternoon gets skipped instead of run.
+
+A self-correction worth recording: while wiring this up I nearly added a CI step running a probe that is
+already in CI twice over. Checking before pushing caught it; the fix was a revert, not a merge conflict.
