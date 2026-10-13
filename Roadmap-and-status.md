@@ -1329,3 +1329,27 @@ Two conclusions, and the second is a defect-shaped finding rather than a win:
   ray out of 3,072. Reordering is arithmetically sound (a proved-empty ray cannot breach a ceiling) but
   changes which pixels are drawn at a given ceiling, which is exactly the prefix property
   `tests/budget.rs` exists to pin — so it is filed as **OQ-60** rather than slipped in as a quiet edit.
+
+### P1.4's pop-in clause, measured on the arriving region's own pixels (2026-10-13)
+
+The gate's wording is about the picture a re-entered region contributes — "shows prior edits with no visible
+pop-in" — and every number we had counted pixels, not *whose* pixels. `examples/region_pop_in.rs` attributes
+them: render the composite with the re-entered cell and without it, difference the depths, and watch only that
+footprint fill as the frame is refined. On the demo's geometry (a 400-unit hill one cell over, owning **70 of
+3,072 pixels — 2.3%**, which is OQ-56's angular-size fact in a demo costume), at a one-ray-charge ceiling:
+
+| order | pixels settled by frame 1 | of which the arriving region's | footprint 50% | footprint complete | frame complete |
+|---|---|---|---|---|---|
+| centre-out | 8 | **0** | frame 41 | frame 76 | frame 111 |
+| tile-major | 224 | **0** | frame 75 | frame 110 | frame 111 |
+
+Two conclusions the frame average hides. First, "the frame is done" is the wrong question: what arrives first
+is the cheap, provably-empty majority, and in either order the region you just paid a full Merkle pass to
+restore contributes *nothing* to frame one. Second, the walk order that made no difference to
+frames-to-finish (57 frames either way, on the synthetic ridge) makes roughly a **2×** difference to the
+arriving region's own surface — so OQ-60's reorder has to be judged on a region-attributed measure, because
+the two metrics disagree about what a good first frame is and only one of them is what a player sees.
+
+The instrument runs in CI as an informational step beside the carry curve; the Linux, Windows and macOS
+runners print the same table. "Visible" pop-in still waits on a display and therefore on OQ-51: these are
+frames, not milliseconds.
