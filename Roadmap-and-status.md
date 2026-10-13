@@ -1117,3 +1117,32 @@ range is invisible whether or not it is planned, with the plan proven non-vacuou
 it; a seven-cell world frames identically under a one-region plan. The per-ray region test grows by the
 marcher's hit tolerance for the reason the cull already does — a grazing ray is a hit to the march, and a
 skip that disagrees with the march is a missing pixel.
+
+## The demo spans three region cells, and OQ-57 turned out to be an assertion that could not be true
+
+`examples/region_diagnose.rs` (`1e1efe6`) ran the demo's own multi-region configuration and varied one
+factor per row. The result killed the mechanism this page previously carried: **the hit set is identical in
+every configuration** — 56 of 3,072 rays, prop cell in or out, 96 steps or 512, slab ridge or sphere ridge,
+either grid size. Nothing is starved by composition. What differs is a stopped *depth* in the third decimal
+(7202.292 against 7202.295), which at that magnitude is three `f32` units in the last place and well inside
+the 1e-2 tolerance that defines a hit: composing cells changes the trajectory, so the trace settles elsewhere
+in the same band. The per-cell interval traversal written to "fix" it was implemented, measured — it changed
+nothing — and deleted.
+
+The shipped consequence (`e1087dc`, CI green on all ten job definitions at `38326245766`) is step 9 of the
+boot: three region cells — the hero's prop-scale spread, a 900×120×900 ridge, a 500-unit hill — each
+compiled through the same lower → bytes → reader path as the hero, composed into one frame, printed as
+
+```
+region world : 3 cells +4096 units apart, all planned - 56 of 3072 rays found surface,
+               19000 charged evaluations, 2824 proved empty by their bounds; dropping the
+               prop-scale cell leaves the hit set identical and moves no stopped depth by
+               more than 0.005 at distances up to +12288 units
+```
+
+with the assertions stated as they can be true: identical hit sets, stopped depths within four times the
+tolerance, all three cells planned. That is the rule to carry forward — **across region cells a frame
+compares in pixels and hits, and in depth only to within the march's own tolerance** — which is OQ-53's
+seeding finding and the WGSL twin's 2.4e-7 cross-vendor deviation arriving from a third direction, and one
+more reason gate R4 stays informational. The sixteen-line output, digest `a651b7f33e2ac0c6…`, is now what
+native, bare V8, Chromium on three architectures and Safari/JavaScriptCore all agree on.
