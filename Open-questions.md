@@ -341,6 +341,8 @@ ceiling buys *time to a complete frame*, which is exactly what a demo is judged 
 96.0% of that grid is provably free, yet at one charge frame one holds 22 pixels of 3,072: the ceiling is
 charged before the reachability test, so a frame can only ever buy a couple of rays.
 
+**Measured since, which narrows the ask:** completion does not depend on the order at all - `refine_probe` gets 57 frames at 1/8, 3 at 1/2 and 2 at 3/4 in *both* walk orders, because the cumulative charge is pinned to the single pass's 876 either way. So this is a first-impression question (22 pixels against 1,238 at the tightest ceiling) weighed against re-pinning the prefix property `tests/budget.rs` guards - not a performance question.
+
 **What is decided and by whom.** Harvesting proved-empty rays ahead of the charge check is arithmetically
 sound — a ray charged zero cannot breach a ceiling — and would move those 2,948 pixels into frame one at the
 same total work. What it changes is *which pixels are drawn at a given ceiling*, the prefix property
