@@ -1725,3 +1725,22 @@ Two responses, deliberately split by who owns them:
 - **Question (filed as OQ-62):** pin an exact stable in the toolchain file, keep `stable` and live with the
   lag, or pin in CI alone. Pinning interacts with the manifest's `rust-version = "1.92"`, so it is a toolchain
   story decision rather than a commit an agent should make quietly. The register now holds 62 open questions.
+
+## A device row cannot claim a leg it never drove (P1.5, S3 — 2026-10-13)
+
+Two commits closed the register's last soft shape. `tools/check_docs.mjs` now requires an `"agrees"` row to
+record **which legs ran**, requires those legs to include `native` — a machine that never computed the roots has
+not reported anything — and requires the `M1-browser` row specifically to include `browser`. The hole is the
+ordinary one: Safari's remote automation is off by default, the leg reports that as a skip, the run carries on
+and prints `verdict: AGREES` (correctly: the machine did reproduce every published vector), while nothing reading
+the register could tell that the engine the target names never ran.
+
+`s3_device_check.sh --target <label>` now inspects the legs it is about to emit and says so beside the record,
+remedy included, so the operator meets the refusal on the device rather than in CI three files away. Both paths
+exercised on this workstation: browser leg unable to run (`MLWS_ENGINES=safari` on Windows) gives
+`legs: "native,wasi"` plus the warning; Chrome driving gives `legs: "native,wasi,browser"` and no warning.
+Trunk green at `50438b0`.
+
+The self-test grew with the rules — 13 planted violations, all caught, pristine control clean — and the older
+no-commit case gained an honest `legs` value in the same edit, because the legs rule fires first and a planted
+case that trips a different rule proves nothing about the rule it names.
