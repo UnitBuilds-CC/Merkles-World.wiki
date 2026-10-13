@@ -1865,3 +1865,19 @@ A step runs it on the ARM64 leg; read from that job's log rather than its badge:
 What it does **not** do is close the clause. An Apple CI runner is a proxy for the user's M1 MacBook, not that
 machine, and the device register still reads 0 of 4: codegen breadth is a determinism question about compilers,
 the open item is a determinism question about four pieces of hardware nobody has booted this on.
+
+## A device verdict must name a commit that exists (P1.5, S3 — 2026-10-13)
+
+The register checked that a record's `commit` looked like a hex SHA and never that it resolved to a commit. It
+is the field the whole chain hangs on — how a verdict on a machine gets tied back to the code state that
+machine built — so a mistyped or invented SHA satisfied the rule while making the claim impossible to recheck.
+Recording now refuses a commit the clone cannot resolve and says what to do about it: fetch it, or record from
+the checkout the run was built in.
+
+Deliberately **not** enforced in CI: `actions/checkout` defaults to a depth-1 fetch, where a legitimate
+older ancestor SHA genuinely does not resolve. The check belongs where the history exists — the operator's
+clone, which is also where the register is written.
+
+The self-test gained the case, and its accepting records switched to the throwaway clone's real `HEAD`, because
+a test that invents its own SHAs would soon fail for the right reason. Eight behaviours, all verified in the
+docs job's own log on `403d773`.
