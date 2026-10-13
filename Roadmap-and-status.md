@@ -1640,3 +1640,23 @@ the restored copy to report nothing (ten "must fail" cases would also be passed 
 Measured in CI's docs job, read from its log rather than from its badge: baseline clean, `caught:` ten times,
 `OK: all 10 planted violations are caught`. And the suite was itself falsified — with the stale-digest rule
 sabotaged to accept anything it prints `NOT CAUGHT` and exits 1.
+
+## The published test count is now recomputed by CI, not re-cited (P1.5 honesty — 2026-10-13)
+
+"194 tests in 30 suites" appears on README's front page, in docs/11's status table and in
+`docs/evidence.json`, and the only thing that checked it was that those three agreed. Three claims checked
+against claims is the failure mode this project has now hit twice — once where CI's browser leg caught a digest
+every local cross-check had waved through.
+
+The `gates` job now pipes its own `cargo test --workspace` into `tools/check_suite_size.sh`, which sums the
+per-suite `test result: ok.` lines and compares the tally with the manifest: exit 1 on disagreement, exit 2 when
+nothing was measured — empty input, a tally that parses to zero tests, or a run containing failures, since
+counting only the passing lines would understate and pass. The step declares `shell: bash`, because on the
+Windows runner the default would swallow the pipe.
+
+Read from the three runners' logs rather than from the badge: each prints
+`RESULT: the published test count is what this run measured - 194 tests in 30 suites`. Falsified the same way as
+every other check added today: deleting three suites from a saved tally produces
+`MISMATCH: the run measures 161 tests in 27 suites while the docs publish 194 tests in 30 suites` and exit 1.
+The parser's own first draft read the word `passed` instead of the number before it — caught by running it once,
+which is the only way anything in this section has ever been caught.
