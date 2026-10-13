@@ -1847,3 +1847,21 @@ reverting a correct change to silence an infrastructure failure would have reope
 the cause. And the cascade was itself informative: with one of three legs missing, the AS2 job **refused** to
 conclude that the machines agree instead of quietly comparing the two that ran. That is the fail-closed
 behaviour the vacuous-green rules were written for, observed for free by a flaky runner.
+
+## The ISA axis now spans both families the four machines cover (P1.5, S3, ADR-017 — 2026-10-13)
+
+`cpu_codegen_parity.sh` asked one question of one architecture: it skipped every non-x86 host, so the axis that
+separates the N2600 (no AVX2, no FMA) from the desktop box had no counterpart for the machine gate P1.5's
+fourth target actually is. It picks its spread by architecture now — x86-64 baseline against `x86-64-v3`, arm64
+baseline against `-Ctarget-cpu=native`, i.e. the generic ARMv8 build versus this runner's full NEON feature set —
+and skips anything else with a stated reason. `--print` shows what a host would be compared without building,
+which is how both branches were checked on a machine that is only one of them.
+
+A step runs it on the ARM64 leg; read from that job's log rather than its badge:
+
+> `RESULT: on arm64, boot output and compiled asset bytes are identical across 1 codegen levels [native] and
+> the default baseline — hashed lines and asset serialization alike.`
+
+What it does **not** do is close the clause. An Apple CI runner is a proxy for the user's M1 MacBook, not that
+machine, and the device register still reads 0 of 4: codegen breadth is a determinism question about compilers,
+the open item is a determinism question about four pieces of hardware nobody has booted this on.
