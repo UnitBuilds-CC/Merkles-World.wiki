@@ -383,6 +383,12 @@ toolchain story, because the honest cost of (a) is that the MSRV line in the man
 whatever the developer's machine happens to have.
 
 ## OQ-50 — measured, and the frozen contract already answers it (2026-10-13)
+**RESOLVED 2026-10-14, owner-approved.** The convention is `GlobalVoxelPos (x, y, z)` naming the half-open cube
+`[x, x+1) x [y, y+1) x [z, z+1)`, centre `+0.5`, and it is now written into doc 02's addressing table as the
+single source renderer, collision and base terrain derive from (ADR-021). The measurement below is what made
+it a ruling rather than a preference: a centred cube belongs to two regions at once where `region_key()` says
+it cannot. What it unblocks is the edit-to-geometry step, which is still unbuilt.
+
 
 The question was which world span a voxel coordinate names: the half-open cube `[i, i+1)` or one *centred* on
 the integer. No doc says, and choosing inside whichever subsystem asks first is the AGENTS.md §9 escalation — so
