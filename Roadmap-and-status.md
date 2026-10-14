@@ -1930,9 +1930,10 @@ would otherwise have reported a software rasteriser as a GPU result. It now prin
 there and on Linux, benches on macOS, and the whole run is green at `226e8b2`.
 
 What the number is **not**: not a march (~45.5 evaluations per pixel measured on the reference), not culled, not
-a BVH, not the gate's mid-range dGPU, and never hashed (ADR-017; R4 is informational). R2 stays unmeasured — it
-needs continuous terrain editing inside a running frame loop, which is the edit-to-geometry step OQ-50 still
-gates.
+a BVH, not the gate's mid-range dGPU, and never hashed (ADR-017; R4 is informational). R2 was still unmeasured
+then — it needs continuous terrain editing inside a running frame loop, which is the edit-to-geometry step
+OQ-50 still gated. OQ-50 has since been ruled and both halves of that loop have run; see the two sections
+below.
 
 ## buildbox's GPU works now, and the cause was the compiler, not the graphics (R1, S6 — 2026-10-14)
 
@@ -1971,3 +1972,42 @@ way. Three caveats are printed rather than buried: 3,040 of the changed pixels a
 step jitter from a larger root enclosure, not visible surface; A-07's box takes no centre parameter, so the
 voxel is drawn as its inscribed ball and a true cube still waits on OQ-55's instance node; and nothing here
 is hashed, so no P1.5 or R4 claim attaches (ADR-017).
+
+## Gate R2's first measured edit loop — and the assertable quantity turned out to be an integer (R2, P1.7 — 2026-10-14)
+
+`cargo run --release --example r2_edit_loop -p engine` (now an informational CI step) fills a real `Slab` to
+1 / 100 / 1,000 / 6,000 records — 6,000 being ten minutes at ten edits a second — and re-marches the same
+64×48 frame at each stage, asserting P1.7's placement on every marched frame. **The gated quantity is
+`Stats::evaluations`, not a duration: 18,284 charged evaluations per frame at every occupancy, asserted equal,
+printed identically by the Linux, Windows and ARM64 macOS runners.** Two instrument lessons came from running
+the falsification rather than reasoning about it. A plant can be inert: raising `max_steps` from 96 to 189
+changed the charge by nothing and exited 0, because every ray in this frame converges long before the cap — the
+cap is not a term the frame pays — while coupling the stop tolerance to occupancy (one part in 1e7 per record)
+did fire, on a 0.02% change (18,284 → 18,280). And the count first fired for the wrong reason: 19,712 against
+18,284 was the fixture's own edit walk climbing into a second `z` layer, which genuinely changes the marched
+scene, so the walk is held in one plane and the comparison is about occupancy alone. The milliseconds are
+printed and asserted nowhere — the first draft's 1.3× stage-median bar failed at 2.50× purely on machine load,
+and two runs of identical code put the 6,000-record median at 3.44 ms and 8.69 ms.
+
+## R2 on a device: the shader march, asserted on counts (R2, P1.7, ADR-012, OQ-55 — 2026-10-14)
+
+`cargo run --release --example device_edit_loop -p gpu` is the same loop over the same slab and the same
+`deltas()` read-back, with the rays handed to `interp.wgsl`'s `march_rays` instead of `render::raster`, measured
+on a GeForce MX250 over Vulkan. A device hands back fewer assertable terms, so the two that are integers or
+geometry carry the claim: **3,072 rays find surface at 1 / 100 / 1,000 and 6,000 records, asserted equal across
+a 6,000× change in occupancy**, and at every one of those occupancies the device agrees with the reference
+ray-for-ray — 0 hit/miss disagreements, worst depth deviation under 0.002, the anchor `on_device_march` uses,
+which is what keeps a dispatch the driver folded away from arriving here as a frame. The centre pixel returns
+**7.5129** at every stage, where doc 02's placement says 7.500 and the same grid over unedited terrain says
+9.0000 — so an accepted edit arrives in a *device* frame at the distance the ruling gives it. That assert is
+live: marching the unedited tree inside the loop fired it at occupancy 1 and exited 101.
+
+Two limits are stated in the output rather than buried. The flat hit count is a **guard**, not the edit's
+signature: the terrain plane is 2048 units wide, so all 3,072 rays find surface with or without an edit, which
+is why the visible-edit claim rides on the depth instead. And durations behave even worse on the device than on
+the CPU — two runs of identical code put the stage medians at 3.679–3.900 ms and then 7.222–20.559 ms — so
+nothing timing-shaped is asserted anywhere in the loop (ADR-017). What stays open is structural: the edit
+reaches the device by a **host-side tree rebuild**, because A-07 has no instance/translate node in which to
+place a voxel (**OQ-55**). R2 is therefore measured on a renderer that keeps the ray loop on the GPU and **is
+still not met as a frame** — R1's 16.67 ms at 1080p is unmet, and the ten-minute / 36,000-frame span is derived
+from a flat count, not run.
