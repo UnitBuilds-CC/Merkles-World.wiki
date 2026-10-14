@@ -1954,3 +1954,20 @@ tuning closes; the budget buys roughly one evaluation per pixel and culling, the
 have to cover a ~33× gap. The laptop's absolute figures are labelled unstable — 91 ms and 627 ms for the same
 pass minutes apart — which is why R1's eventual verification needs a distribution, not a headline number, and
 why timings stay outside the hashed surface entirely (ADR-017, R4 informational).
+
+## An accepted edit now reaches the frame — P1.7's missing leg, built and measured (OQ-50, P1.7, ADR-021 — 2026-10-14)
+
+`cargo run -p engine --example visible_edit` walks the whole path for one edit: append to the slab, commit,
+read the record back, resolve it to a `GlobalVoxelPos` with `voxel_at`, derive its **centre from doc 02's
+ruling** (`[x, x+1)`, so corner + 0.5), and march a frame with and without it. This is the first consumer of
+that convention and the only place in the workspace that turns a voxel coordinate into a world position —
+`voxel_at` stays pure index arithmetic, so nothing pre-decided the question before it was ruled.
+
+The claim is arithmetic, not adjectives: at 8 units the centre ray's surface moves **9.000 → 7.513** where
+the span predicts **9.000 → 7.500**, and **32 of 3,072** pixels shift beyond the march's tolerance. At 512
+units **zero** pixels do, because one world unit spans 0.062 of the frame — OQ-56's angular-size fact turned
+into a guard: a probe that *did* light up at that range would be the bug, so the assertion points the other
+way. Three caveats are printed rather than buried: 3,040 of the changed pixels at 8 units are sub-tolerance
+step jitter from a larger root enclosure, not visible surface; A-07's box takes no centre parameter, so the
+voxel is drawn as its inscribed ball and a true cube still waits on OQ-55's instance node; and nothing here
+is hashed, so no P1.5 or R4 claim attaches (ADR-017).
