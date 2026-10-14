@@ -2054,3 +2054,9 @@ at 1.94 / 2.40 / 3.54 ms and the p99.9 at 8.51 / 14.27 / 108.03 ms — one code'
 What remains open is unchanged and named: this is the CPU reference at 64x48, the device loop still samples four
 occupancies, R1's 16.67 ms at 1080p is unmet, and an edit still reaches the GPU by a host-side tree rebuild
 because A-07 has no instance node (OQ-55).
+
+**The CI leg reproduces the integer and not the clock (run `38621355849`).** All three `gates` jobs print
+`18284 evaluations per frame, asserted equal on all 36000`, while their timing columns disagree by an order of
+magnitude: median 0.68 ms on x86-64 Linux (p99.9 0.86 ms, a 1.27x tail), 0.69 ms on ARM64 macOS (2.39, 3.47x),
+0.97 ms on x86-64 Windows (1.68, 1.73x) — against 1.94-3.54 ms medians and an 8.51-108.03 ms tail on the busiest
+laptop. Same code, same 36,000 frames, four machines: the count travels, the tail belongs to the box.
