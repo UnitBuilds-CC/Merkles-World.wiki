@@ -1933,3 +1933,24 @@ What the number is **not**: not a march (~45.5 evaluations per pixel measured on
 a BVH, not the gate's mid-range dGPU, and never hashed (ADR-017; R4 is informational). R2 stays unmeasured — it
 needs continuous terrain editing inside a running frame loop, which is the edit-to-geometry step OQ-50 still
 gates.
+
+## buildbox's GPU works now, and the cause was the compiler, not the graphics (R1, S6 — 2026-10-14)
+
+Three wrong diagnoses preceded the right one, and each was exposed by running something rather than by
+reasoning further: `wgpu-hal` was blamed for declining silently after grepping its `lib.rs` — where it indeed
+logs nothing — while `vulkan/adapter.rs` warns freely; the binary under test was a stale build with no logger
+wired in, so "the loader is never reached" described that build rather than the library; driver, ICD, loader
+layers and `/dev/dri` permissions were each eliminated on the way.
+
+The actual cause: that host's `gcc` is a **Nix store wrapper**, and binaries linked by it don't consult the
+system `ld.so.cache` — so `dlopen("libvulkan.so.1")` and `dlopen("libEGL.so")` fail there while `vulkaninfo`,
+linked by the distro toolchain, works fine. Fixed by linking with `/usr/bin/gcc-13`, recorded in that machine's
+`~/.cargo/config.toml` and not in the repository: one box's toolchain is not a project requirement.
+
+What came out the other side reframes R1 rather than confirming a guess. On a **GTX 1070**, one A-07 field
+evaluation per pixel across a full 1080p grid completes in **13.46 ms — inside R1's 16.67 ms budget** — while
+the ~46 evaluations a real march needs cost **551.5 ms**. So the gate is not a shader-speed question that
+tuning closes; the budget buys roughly one evaluation per pixel and culling, the hierarchy and the step budget
+have to cover a ~33× gap. The laptop's absolute figures are labelled unstable — 91 ms and 627 ms for the same
+pass minutes apart — which is why R1's eventual verification needs a distribution, not a headline number, and
+why timings stay outside the hashed surface entirely (ADR-017, R4 informational).
