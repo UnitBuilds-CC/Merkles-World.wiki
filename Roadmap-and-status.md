@@ -2011,3 +2011,21 @@ reaches the device by a **host-side tree rebuild**, because A-07 has no instance
 place a voxel (**OQ-55**). R2 is therefore measured on a renderer that keeps the ray loop on the GPU and **is
 still not met as a frame** — R1's 16.67 ms at 1080p is unmet, and the ten-minute / 36,000-frame span is derived
 from a flat count, not run.
+
+## AS4's hot-path clause: a compiled shape uploaded once, bound per frame (AS4, ADR-015, S4 — 2026-10-14)
+
+`Interpreter::march` had always re-uploaded the node records and the parameter pool — one upload, one dispatch,
+one copy back, which is exactly what a correctness probe wants and exactly what a running frame must not do.
+`upload` + `march_uploaded` now split the two halves (`crates/gpu/src/device.rs`), with `march` being their
+composition so no existing caller changed behavior. `cargo run --release --example as4_upload_reuse -p gpu` (a
+CI step) asserts the two terms a device can honestly report: the six reused frames match the per-frame path
+**bit for bit** on all 3,072 depths plus the hit count, and the cost term is a **byte count** — 80 shape bytes
+resident once against 98,304 ray bytes every frame. The equivalence is falsified inside the binary by uploading
+a shape with one parameter moved (radius 2.0 against 3.5), whose depths are required to diverge — they do, first
+at ray 0, 14.856176 against 14.850224 — because "they match" would otherwise also be satisfied by a bind that
+ignored the buffers entirely.
+
+The finding outruns the clause it closes: the shape is never the per-frame cost, the **rays** are — 80 bytes
+against 66,355,200 at 1080p — and a real renderer generates rays on the device and uploads neither. Consistent
+with that, the durations were indistinguishable (11.123 ms reused against 11.662 ms per-frame upload) and, per
+ADR-017, no duration is asserted anywhere.
