@@ -2029,3 +2029,28 @@ The finding outruns the clause it closes: the shape is never the per-frame cost,
 against 66,355,200 at 1080p — and a real renderer generates rays on the device and uploads neither. Consistent
 with that, the durations were indistinguishable (11.123 ms reused against 11.662 ms per-frame upload) and, per
 ADR-017, no duration is asserted anywhere.
+
+## R2's ten minutes are run, not derived (2026-10-14, repo `20ab7ed`)
+
+`cargo run --release --example r2_ten_minute_span -p engine` (a CI step) marches **36,000 consecutive frames**
+of the 64x48 reference march while one terrain edit is appended to a real `Slab` every sixth frame — ten edits a
+second at sixty frames, both numbers taken from the gate's own wording, not from tuning. Occupancy therefore
+grows continuously rather than in the four stages `r2_edit_loop` sampled, and the invariant is asserted on
+every frame: **18,284 charged evaluations on all 36,000**, compared against frame 1's value at the moment each
+frame is marched, plus doc 02's placement under the eye, plus the slab handing back exactly the records it took.
+So doc 03's O(1) hot-path claim now has the span R2 names behind it.
+
+Two runs of the loop's own falsification, and one failure worth more than a pass. Planting a second `z` layer
+from record 3,000 fired the charge assert at frame 18,001 (19,712 against 18,284); marching the unedited tree
+after frame 20,000 fired it at 20,001 (16,184). A third plant was built to be charge-neutral so it would reach
+the placement assert alone — shift the centre one voxel along `x` — and **it exited 0**: it moved terrain *and*
+camera together, and the march is camera-relative, so it changed nothing about the frame. The placement assert
+is therefore recorded as not independently proven in this instrument (every violation tried also moves the
+charge, and the charge check runs first), while the same depth check *is* falsified in `device_edit_loop`, where
+saturated hits leave it the only live term.
+
+No duration is asserted, and the reason is now measured three times over: three runs of this code put the median
+at 1.94 / 2.40 / 3.54 ms and the p99.9 at 8.51 / 14.27 / 108.03 ms — one code's tail ranging 12.7x between runs.
+What remains open is unchanged and named: this is the CPU reference at 64x48, the device loop still samples four
+occupancies, R1's 16.67 ms at 1080p is unmet, and an edit still reaches the GPU by a host-side tree rebuild
+because A-07 has no instance node (OQ-55).
