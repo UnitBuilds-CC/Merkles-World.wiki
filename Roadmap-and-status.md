@@ -2183,3 +2183,51 @@ asserted integers), which is exactly why no duration gates (ADR-017).
 `Vec<u8>` (`node_bytes`) and a queue copy; a mapped, aliased asset buffer is the remaining term. What is gone
 is the per-edit allocation, which is the thing §3 actually forbids — and the frame side
 (`r1_round_trip_split`) is where a frame's bytes, not a shape's, dominate the round trip.
+
+## The pitch demo's scene is now content, on a device and in the shipped binary (2026-10-16, repo `334fb7c`, `739f7c4`, `f8b0938`)
+
+Every device number on this page before this section came from a tree the example itself assembled. That is
+the right fixture for pricing a march and the wrong one for the demo's own clause, "a rendered procedural
+scene", which doc 09 says arrives as **bytes an asset compiler emitted**. So the boot's scene — the hero plus
+three spread spheres, published by `crates/engine/src/main.rs` as *11 nodes, depth 4, 348 bytes* — is now also
+a file: `crates/assetc/tests/fixtures/boot_scene.ron`. Two instruments consume it.
+
+**1. The content reaches a GPU** (`cargo run --release -p gpu --example boot_scene_on_device`, MX250/Vulkan):
+`assetc::watch::Watch` compiles the `.ron`, `assetc::reader` reads the bytes, `render::validate` passes them,
+and the reused-frame path (`upload` → `bind` → `write_rays` → `march_frame`) marches the boot's own camera law
+(64×48, `surface` 1e-3, 96 steps, max `t` 40, from `probe_camera()`).
+
+| Asserted | Measured |
+|---|---|
+| The two forms are one scene | 11 nodes, 25 parameters, depth 4 — and the byte identity **345 = 276 tree + 14 label + 55 header** against the boot's published 348 = the same tree + its 17-character label, so the only envelope difference is the stamped name |
+| Device against the CPU reference | 3,072 rays, 605 surfaces, **0 hit/miss disagreements**, worst depth deviation **0.000001** |
+| Reused frame against one-shot | **0 of 3,072 depths differ in any bit** (`f32::to_bits`) — AS4's persistent buffers are not a second renderer |
+| The law is the demo's, not a clamped one | `March::max_steps == 96` and `surface == 1e-3`, asserted |
+| The plant | `pool[0] += 2.0` flips **80** rays between surface and sky while every surviving ray stays inside 0.000001 — the depth tolerance cannot see a scene that moved, the hit/miss set can |
+
+CI run `38925028343` reproduces every integer above on ARM64 macOS's `Apple Paravirtual device [Metal,
+IntegratedGpu]`; x86-64 Linux and Windows compile the step, write and re-read the 345-byte asset, and print
+their own `SKIP boot_scene_on_device: no device (NoAdapter)`. So the AS1–AS3 half is checked on three
+architectures and the device half on the two that have a GPU.
+
+**2. The shipped binary boots from it** (`bash tools/boot_from_asset.sh`, a CI step on all three runners): the
+`assetc` CLI writes the `.bin`, `cargo run --release -p engine -- <asset.bin>` goes through `scene_from_disk`,
+and **17 of the boot's 18 published lines come back byte-identical to the in-code boot** — the probe ray at
+`t = 3.0070` after 8 evaluations, the 64×48 raster line, the region, budget, carry, ledger and epoch-root
+lines. The one that differs is the line naming the scene source, and it prints the absolute path it read (three
+different paths on three runners), which is why this run cannot become gate P1.5's published whole-output
+digest `db71f8a0…` — re-baselining that means re-recording both named devices, which is an owner decision.
+
+The equality is falsified twice, both measured rather than assumed. Moving one sphere centre from `z 7.5` to
+`z 1.0` leaves the asset at the **same 345 bytes** — same node count, same pool length, the envelope cannot
+see it — and changes what the demo marches: **605 → 590 surfaces, 241,779 → 243,008 charged evaluations, root
+cull bound r 10.79 → 8.20**, with the budget, region and carry lines moving too. Those integers reproduce on
+all three architectures. The control: leaving the `scene source` line *inside* the comparison exits 1, so the
+17-line agreement is a diff that can fail. Two bugs fell out of writing the controls first: the tampered copy
+initially had a different **file name**, which `assetc` stamps as the asset label (343 vs 345 bytes), and the
+first plant moved a sphere *out* of frame, so it changed a bound radius instead of the picture.
+
+**What this does not move:** R1's 16.67 ms at 1080p is untouched (3,072 rays is a shape of a frame, not a
+budget), gate P1.3 still waits on its owner decision ([OQ-49](https://github.com/UnitBuilds-CC/Merkles-World/wiki/Open-questions)),
+and the boot still *prefers* its in-memory compile — the disk path is proven equivalent rather than made the
+default, because making it the default would change the hashed boot output.
