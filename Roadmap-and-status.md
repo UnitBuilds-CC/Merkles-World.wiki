@@ -2060,3 +2060,54 @@ because A-07 has no instance node (OQ-55).
 magnitude: median 0.68 ms on x86-64 Linux (p99.9 0.86 ms, a 1.27x tail), 0.69 ms on ARM64 macOS (2.39, 3.47x),
 0.97 ms on x86-64 Windows (1.68, 1.73x) — against 1.94-3.54 ms medians and an 8.51-108.03 ms tail on the busiest
 laptop. Same code, same 36,000 frames, four machines: the count travels, the tail belongs to the box.
+
+## A frame's ray repack allocates once, not twice per ray (2026-10-14, repo `dff60bd`)
+
+AS4's remaining clause was found in the frame path, not the asset path: `Interpreter::march_uploaded` packed
+each ray through two `bytes_of_f32` temporaries, i.e. **two host allocations per ray — 6,144 for a 64×48 frame**,
+which is exactly the malloc/free churn AGENTS.md §3 bans on a gameplay frame. It now writes both vec4s into one
+pre-sized buffer. The docs correction that came with it: AS4's tail clause had been stated as "a GPU upload of
+the loaded buffer is missing", but the upload has existed since `5440abb`; what is actually missing is the
+**no-allocation-churn half on the asset side** (`upload` builds a host `Vec` and `create_buffer_init` stages
+through it, so the asset is *copied once, not aliased*).
+
+Two lessons, both recorded in docs/11 rather than smoothed over. (1) **Allocation counts cannot be measured
+here**: a `#[global_allocator]` counter needs `unsafe impl`, and workspace-level `unsafe_code = "forbid"` rejects
+it — the same limit `examples/allocation_audit.rs` already states for the CPU frame. So the claim is pinned by the
+anchors that don't share the writer: `on_device_march`'s device-vs-CPU comparison (132 hits both sides, 0
+hit-vs-miss disagreements, deviation 0.000000) and `as4_upload_reuse`'s bit-for-bit reuse equality, both re-run on
+the MX250 with the 1080p leg at 823-827 ms. (2) **A refactor that moves both sides of an equivalence assert voids
+that assert** — the reuse-vs-per-frame equality compares output produced through the packing code the change
+touched, so it would pass with a mis-encoded buffer; green there is not verification of the change.
+
+## R1's frame priced at seven step caps: the work saturates, the curve does not (2026-10-16, repo `bb21750`, `fcd5675`)
+
+`on_device_march` gave R1 one 1080p point (824 ms) and could not say which half of it a culling lever would
+remove. `crates/gpu/examples/r1_step_price.rs` (a CI informational step) sweeps `max_steps` over
+{1,2,4,8,16,32,64} on a 640×360 grid — a law change, not a workload change — and anchors **every** row against
+`render::march` at that same cap: 0/12/96/96/116/116/132 device hits, equal reference hits, 0 hit-vs-miss
+disagreements, deviation 0.000000 at all seven caps.
+
+The finding moved to the integers under measurement. Six runs put the **cap-1** row — one step per ray, 0 of the
+small grid's rays reaching surface — at **24.28 / 33.24 / 87.92 / 32.62 / 32.27 ms** locally and **27.47 ms** on
+CI's macOS runner: **every one over R1's entire 16.67 ms before the march matters**. The millisecond *curve* did
+not reproduce: two runs rose smoothly to ~108 ms, three put a bimodal cap-8 row at 545-552 ms with cap 64 back
+under it, so the same code prices cap 8 anywhere from 2.9× to 16.9× its own cap-1 row. What agreed in every run is
+the work: **cap 4 and cap 8 find the same 7,240 surfaces of 230,400 rays, and cap 4→64 — 16× the permitted steps —
+moves 1,772 of them, 0.77% of the grid.** R1's named lever (culling, a bound hierarchy, fewer rays) therefore
+attacks work that saturates, while the cap-independent host round trip keeps costing the same — AS4's clause
+arriving from the timing side. 1080p stays a labelled **DERIVED 9.0× ray ratio**: repeating a 66 MB ray-buffer
+dispatch at full resolution lost this device after four rows (`Parent device is lost`).
+
+The falsification is the more instructive half. Giving the reference one step more than the device stopped the
+sweep at cap 1 with 12 disagreements, exit 101 — and exposed that `reference_hits` had been tallied only on rays
+where *both* sides found surface, so the count assert compared the device against the **intersection** and could
+not see the reference being wrong in that direction. It now counts what the reference sees alone. A first draft
+also least-squared the seven rows; the fit's budget line printed a *negative* number of affordable ray-steps, so
+the fit was deleted rather than tuned.
+
+**CI (`38893054398`, 18 jobs, 0 non-green) puts a second vendor behind the integers**: x86-64 Linux and x86-64
+Windows print `SKIP r1_step_price: no device (NoAdapter)` — no CI runner is a GPU — while ARM64 macOS opens
+`Apple Paravirtual device [Metal, IntegratedGpu]` and prints the same 7,240 and the same 1,772 at 0.77%. The
+asserted half travels between NVIDIA-over-Vulkan and Apple-over-Metal; the durations do not, which is why ADR-017
+keeps R1 informational and this row still says **unmet**.
