@@ -55,7 +55,8 @@ the open questions get answered, so they are the only thing writable while quest
 | S4 | FlatBuffers → GPU zero-copy upload actually work? | doc 09 |
 | S5 | wasmtime + WIT determinism across Rust/TS/Python? | doc 08 |
 | S6 | Headless WGSL validation harness in CI | doc 12, ADR-003 |
-| **S7** | **Can macro causality propagate — dam in region A dries region B without loading B?** | doc 05, gate SM1 — **the highest-risk spike** |
+| **S7** | Can macro causality actually propagate? | dam in region A dries region B (**gate SM1**) | doc 05 — **the highest-risk spike**. **First numbers 2026-10-12** (`cargo run --release --example s7_propagation -p engine`, CI prints it as information): a 512-region integer river, dam at the source, frontier simulating only the disturbed width. Latency is distance over ring — the mouth dries at commit 501 / 251 / 126 / 64 for ring 1 / 2 / 4 / 8 — and cost against simulating the whole river every commit runs 57% → 95% across those rings, so the ring buys latency with work rather than with an explosion; docs/05's warning needs re-deriving against that curve. The mechanism SM1 depends on held: nothing beyond the frontier is loaded, simulated or written. **SM1's other half, "identically for two clients", measured 2026-10-16** (`cargo run --release --example s7_field_root -p engine`, CI prints it as information): two clients handed the same 600 commits — one simulating all 512 regions, one using the stage-3 frontier — hash their `i32` field with `crates/ledger` and reach **one final root** (`4a99a06a…`, identical at every ring), so skipping regions changes *when* the answer arrives, not the answer. The disagreement is a window, not a corruption: the first commit from which the frontier client stays equal to the end is 512 / 257 / 129 / 66 for ring 1 / 2 / 4 / 8 — distance over ring again, plus a two-commit drain tail. **That window is OQ-01's multi-epoch lag with a number in front of it**: the rule costs peers that many epochs of agreeing-not about a region nothing has disturbed yet; how many are acceptable stays the owner's call. Two caveats because the gate leans on them: the field leaf is spike-local (kind `0xC7`), not A-04's schema, which is still unwritten, so this is not a contract root; and both clients run in one process, so the cross-target evidence is CI reproducing the printed digest on three architectures, not two machines — P1.5's four targets cover ledger roots, not a macro field |
+
 | S8 | Do the jump methods work — closed forms / matrix exponentiation over Δt? | ADR-005, OQ-09 |
 | S9 | What does `wgpu` cost versus raw WebGPU on our pipeline? | ADR-003, ADR-026, OQ-26 |
 | **S10** | **What actually invalidates a compiled circuit graph — whole component, or dirty subgraph?** (a real build, 10⁴ nodes, lever flipped, recompiled in measurable time, with the granularity reported) | SPEC-07, OQ-22, doc 06 gates E1/E4 |
@@ -264,9 +265,21 @@ slab to commit to root to read surfaces as a mismatched digest.
 draft depth cap. It writes no bytes and reads no files yet, so AS1-AS5 stay open.
 
 docs/11 gained a gate-by-gate Phase 1 exit table with the evidence cited per row. Its summary, kept
-deliberately unflattering: **one of the demo's four clauses is true, one is true at the ledger level,
-two are not started** - there is a booting engine and a persistent edit, and there is no drawn scene
-and no four-device agreement.
+deliberately unflattering: **two of the demo's four clauses are met outright, one is met as pixels and
+unmet as a frame that meets a budget, and the fourth is met as amended** - the boot draws a procedural
+SDF scene that arrives as compiled content on a GPU and from a `.bin` on disk, a voxel edit persists
+through the ledger across a measured ten-minute span, and the Bitwise Determinism Suite targets agree on
+one epoch root as the amended register lists them. Spike S7's consensus half landed with it
+(`crates/engine/examples/s7_field_root.rs`): two clients handed the same 600 commits - one simulating all
+512 regions, one using docs/05's stage-3 frontier - hash their integer field with `crates/ledger` and
+reach **one final field root** (`4a99a06a...`) at every ring, so skipping regions changes when the answer
+arrives, not the answer; and the first commit from which they stay equal is 512 / 257 / 129 / 66 for ring
+1 / 2 / 4 / 8, which is OQ-01's multi-epoch lag with a measured cost in front of it. Two caveats, because
+gate SM1 leans on them: the field leaf is spike-local (kind `0xC7`) and A-04's schema is still unwritten,
+so this is not a contract root; and both clients run in one process, so the cross-target evidence is CI
+reproducing the printed digest on three architectures, not two machines. What is *not* any of this: the
+four clauses say nothing about a window, a display, or a frame that meets a budget, and the demo has never
+been shown on one.
 
 ## The export ban is now an architectural question, not a style rule
 
