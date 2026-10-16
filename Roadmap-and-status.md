@@ -2100,3 +2100,46 @@ carrying the cap-8 hit count — exactly what a header whose cap never landed wo
 R1 remains unmet. What is still owed: this span on the device path (36,000 GPU frames), AS4's asset-side
 aliased-upload clause, and OQ-55 — an edit still reaches the GPU by a host-side tree rebuild because A-07 has no
 instance node.
+
+## R2's ten minutes on the device: 36,000 frames through one reused `Frame` (2026-10-16, repo `e057ce7`)
+
+The CPU span ran the ten minutes against `render::march` and said the device's span was still derived;
+`device_edit_loop` ran the device at four occupancies. `crates/gpu/examples/r2_device_span.rs` joins them:
+36,000 consecutive 64x48 frames marched by `interp.wgsl`'s `march_rays`, one slab edit every sixth frame
+(6,000 records = ten minutes at ten a second), through the frame path that creates its buffers once.
+
+Asserted terms, all integers or geometry (ADR-017 keeps durations out of evidence):
+
+| term | value |
+|------|-------|
+| rays finding surface, every frame | **3,072 at frame 1 and frame 36,000, asserted equal frame to frame** |
+| device vs `render::march` | **6,900,480 lattice rays + 184,320 in 60 full-grid checks, zero hit/miss disagreements, worst depth deviation 0.000005** (bound 0.002) |
+| placement, every frame | centre depth **7.5129**, within 0.05 of doc 02's 7.500 and more than half a unit nearer than unedited terrain's **9.0000** |
+| the edit's path | **6,000** tree rebuilds + shape uploads + re-binds (480,000 shape bytes, 80 each), **6,000** refills of 98,304 bytes, for **36,000** frames that created no buffer and no bind group |
+| the growing term | the ledger read-back touched **18,003,000 record visits** (3,000 per edit, 500 per frame) |
+
+Two findings only a span can produce. The reused frame holds at 36,000 frames: per-frame allocation is zero,
+while an edit still reaching the GPU still costs a host rebuild, an upload and a re-bind, because A-07 has no
+instance node (OQ-55). And the term that grows is in the read path, not the frame: reading the slab once per
+edit touches 18,003,000 records across the ten minutes — the epoch commit's pass amortised over a session,
+which the CPU span could not see because it reads back once, at the end. That figure is arithmetic on asserted
+record counts, not a measured duration.
+
+The plant lives in the binary: after the last frame, the same grid marched over the **unedited** terrain
+returns 9.0000, outside the placement window — so the per-frame depth check demonstrably tests whether the
+edit arrived rather than whether a buffer was filled.
+
+Two runs of the shipped binary on the MX250 agreed on every asserted integer; their wall clocks were 66,902 ms
+and 63,030 ms (9.0x and 9.5x faster than the session they reproduce), with medians 0.96 and 0.94 ms and p99.9
+tails of 7.59x and 7.76x — printed, asserted nowhere.
+
+**CI runs the same assert at 3,600 frames** (`MERKLES_R2_DEVICE_FRAMES`, because a runner's device frames cost
+1-20 ms and the job has a timeout — not a weaker check, and each run prints the count it did). Run
+`38918462444` completed success: the ARM64 macOS gates job opens `Apple Paravirtual device [Metal,
+IntegratedGpu]` and prints `3600 frames marched on the device, 600 edits appended, exit-ready`, while x86-64
+Linux and Windows print their own `SKIP r2_device_span: no device (NoAdapter)`. So the assertable terms travel
+between vendors; the milliseconds do not.
+
+**Still not met:** R1's 16.67 ms at 1080p — this is a 64x48 grid, and the frame budget remains unmet on both
+the reference and the device. R2's span is now MEASURED on both paths, so the gate stays open on the frame
+rather than on the span.
