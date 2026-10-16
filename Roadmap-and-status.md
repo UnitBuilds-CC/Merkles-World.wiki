@@ -2143,3 +2143,43 @@ between vendors; the milliseconds do not.
 **Still not met:** R1's 16.67 ms at 1080p — this is a 64x48 grid, and the frame budget remains unmet on both
 the reference and the device. R2's span is now MEASURED on both paths, so the gate stays open on the frame
 rather than on the span.
+
+## AS4's asset side: a changed shape re-uses the buffers it already owns (2026-10-16, repo `b7e842a`)
+
+`as4_upload_reuse` closed the per-frame half of AS4's clause and named the residue in its own output:
+`upload` calls `create_buffer_init` per shape, so every edit creates two buffers for an 80-byte shape
+record. R2's device span counted those edits at the gate's own cadence — 6,000 in ten minutes — which made
+the residue 12,000 buffer creations per session, and §3 of AGENTS.md bans that churn on a gameplay frame.
+
+`Interpreter::upload_into(shape, tree)` writes the new node records and the new param pool into the bytes that
+are already resident. It refuses a tree that outgrows the capacity its first upload established, because
+growing a buffer *is* an allocation: a refusal is honest, a silent re-create would not be.
+
+`crates/gpu/examples/as4_asset_reupload.rs` measures the clause at the edit cadence. Asserted terms:
+
+| term | value |
+|------|-------|
+| edits marched | 600 (one minute at ten a second; 6,000 is arithmetic away) |
+| depths compared against a fresh upload of the same tree | **1,843,200, zero divergences** |
+| agreement with `render::march` | 600 full-grid comparisons, **zero** hit/miss disagreements, worst deviation **0.000006** against the 0.002 anchor |
+| buffers and bind groups created by the re-use path | **2 buffers + 1 bind group for the whole run** |
+| buffer creations by the allocating path | **1,202** for the same 600 edits |
+| shape bytes moved | 48,000 in 1,200 `write_buffer` calls (two per edit) |
+
+Two falsifications run inside the binary rather than as a separate script. A 5-node tree offered to a 3-node
+capacity is refused, the shape's bookkeeping stays at 3 nodes, and the next frame still matches the reference
+(deviation 0.000001) — the bytes that did not fit never reached the device. And the plant: skipping the
+re-upload while the edit moves from x 23.5 to x 0.5 leaves the device drawing the shape it holds, **1.4871 in
+depth** away from the moved tree's reference. Without that arm the per-edit asserts could have been reading the
+host `Tree` argument instead of the bytes on the device.
+
+**Two vendors, the same integers** (CI run `38920690904`, completed success): the ARM64 macOS gates job prints
+the same `600 edits, 1843200 depth comparisons` and the same creation counts on `Apple Paravirtual device
+[Metal, IntegratedGpu]`, while x86-64 Linux and Windows print `SKIP as4_asset_reupload: no device
+(NoAdapter)`. The medians were printed only and moved 6x between local runs (6.600 ms and 1.059 ms for the same
+asserted integers), which is exactly why no duration gates (ADR-017).
+
+**What is still open:** this is not the spike's word *zero-copy*. The bytes still travel through a host
+`Vec<u8>` (`node_bytes`) and a queue copy; a mapped, aliased asset buffer is the remaining term. What is gone
+is the per-edit allocation, which is the thing §3 actually forbids — and the frame side
+(`r1_round_trip_split`) is where a frame's bytes, not a shape's, dominate the round trip.
