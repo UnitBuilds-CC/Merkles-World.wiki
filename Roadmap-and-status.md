@@ -2060,3 +2060,43 @@ because A-07 has no instance node (OQ-55).
 magnitude: median 0.68 ms on x86-64 Linux (p99.9 0.86 ms, a 1.27x tail), 0.69 ms on ARM64 macOS (2.39, 3.47x),
 0.97 ms on x86-64 Windows (1.68, 1.73x) — against 1.94-3.54 ms medians and an 8.51-108.03 ms tail on the busiest
 laptop. Same code, same 36,000 frames, four machines: the count travels, the tail belongs to the box.
+
+## R1's frame split at 1080p — and the saturation claim that did not survive its own resolution (2026-10-16, repo `be3b44f`, `9309cc5`)
+
+`cargo run --release -p gpu --example r1_round_trip_split` (a CI step) prices the three intervals of one
+**1920x1080** frame separately — `write_rays` (host to the driver's staging), submit (encode + dispatch, no wait),
+and wait (the march plus the depth read-back) — on a frame whose device buffers are allocated once by
+`Interpreter::begin_frame`. That reused-buffer path is what makes a 2,073,600-ray row measurable at all: a fresh
+66 MB ray buffer per march is what lost this repo a device mid-sweep, and it is also AS4's
+no-per-frame-allocation clause closed on the frame side rather than argued in prose.
+
+Asserted integers, identical in two local runs on the MX250/Vulkan and in CI on a third vendor
+(`Apple Paravirtual device [Metal, IntegratedGpu]`, run `38914217642`): **cap 1 finds 0 surfaces, cap 8 finds
+65,148 and cap 64 finds 80,964** of 2,073,600 rays; each row is anchored ray-for-ray against `render::march` on a
+2,040-pixel lattice (66/66 and 80/80 sampled hits, 0 hit-vs-miss disagreements, deviation 0.000000); the reused
+path is bit-identical to the allocate-per-call path; four refusals run inside the binary (a mismatched grid, an
+unwritten frame, a re-bound shape, a moved camera); and 74,649,600 bytes cross the bus per frame against a
+92-byte scene asset uploaded once. The cap-64 wait, 875-881 ms, lands within 6-7% of `on_device_march`'s
+independently written 824 ms.
+
+What the run **retracts** is the shape claim from the 640x360 sweep. There, cap 4 and cap 8 found the same 7,240
+surfaces, which read as "the step work saturates, so R1's lever attacks work that has stopped costing". At R1's
+resolution it has not stopped costing: cap 8 to cap 64 adds 24% more of the frame's hits and 362-674% to the wait,
+so capping the steps is a lever at this grid too. The floor claim survives on its own terms — cap 1, one step per
+ray, 0 surfaces found, waits 114-126 ms after 66-74 ms in `write_rays`, i.e. 46-61 ns per ray (30 ns on the Metal
+CI runner) before any ray marches, which is 3.7-7.6x R1's whole 16.67 ms budget with the march switched off. Four
+levers remain, in the order cheapest to test: derive the rays in the shader, march fewer of them, cap the steps,
+and keep the depths on the device (a shipping frame maps nothing; most of the wait is this probe checking itself).
+
+Milliseconds again did not reproduce and are asserted nowhere (ADR-017; R1 and R4 stay informational): the refill
+delta came out -12.58, +19.81 and +38.30 ms on three runs of identical code. Two instrument lessons are recorded
+rather than smoothed over. The lattice anchor's first version sampled a flat stride of 64, which at width 1920 is
+degenerate — 1920 is a multiple of 64, so every sampled ray sat in the most oblique column of the image — and it
+refused a row that the re-anchored 2-D lattice says both sides see identically; and the rows now print *before*
+their asserts fire, because an earlier run that panicked left no numbers behind after having printed a cap-64 row
+carrying the cap-8 hit count — exactly what a header whose cap never landed would look like. Standing plant:
+`tools/falsify_header_write.sh` deletes the header upload and the run exits 101 reporting 3,072 surfaces at cap 1.
+
+R1 remains unmet. What is still owed: this span on the device path (36,000 GPU frames), AS4's asset-side
+aliased-upload clause, and OQ-55 — an edit still reaches the GPU by a host-side tree rebuild because A-07 has no
+instance node.
