@@ -2368,3 +2368,16 @@ bound per ray at 99.9% of rays proved empty on a compact scene and exactly **0.0
 line (the enclosure grows to r 19.0 / 76.6 and contains the frustum), while a bound per node *inside a step* avoids
 98.1-98.3% of node visits on those same zero-saving rows. The cheap carrier - one `vec4` in the header uniform, or
 the camera path's absent slot 2 - buys only the fragile layer, so the port aims at the third.
+
+**The exit table's lead sentence caught up with its own rows (repo `e4f7449`).** docs/11's Phase 1 summary still
+claimed "what does not exist is a renderer - no GPU, no window, no BVH - nor gate P1.5's fourth target", three
+assertions the rows it introduces had overtaken: `wgpu` is on `main` (OQ-51 ruled, `9139bb8`), `interp.wgsl`'s
+`march_rays` / `march_rays_from_camera` draw a compiled scene asset on a device and are asserted ray-for-ray
+against `render::march`, and P1.5 is met on the two devices this bench actually has - *as amended*, the qualifier
+that row carries and the paragraph dropped. The rewritten sentence keeps what genuinely is still missing: a window,
+so R1/R2/R5's "visible" halves stay unmeasured (OQ-51); a BVH build, because the enclosures are derived per node
+from the emitted tree and the spatial-index question belongs to `assetc`'s union emission (task 27, ADR-024); and
+any frame that meets R1, whose nine whole-frame rows on the MX250 - the only admissible instrument here - sit
+between 90.66 and 893.51 ms, 5.4x to 53.6x the 16.67 ms budget. `crates/engine`'s module doc narrowed its matching
+"no GPU" to the form that is true: no GPU *in this binary*, since `engine` has no `gpu` dependency and the device
+path marches beside the boot, not inside it.
