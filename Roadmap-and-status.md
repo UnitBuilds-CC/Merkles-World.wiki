@@ -2580,9 +2580,47 @@ across the three rows) while the milliseconds are the machine's (19–24 ms on t
 comforting reading is the sigma; the honest reading is the frame: on the admissible instrument the arm lives in a frame
 that costs **70.5 ms against a 16.67 ms budget — a factor of 4** — and its 3.420 ms removes **6.4%** of the 54 ms that
 would have to go (DERIVED from the two medians in the same log). **R1 has therefore left the unmeasured list and joined
-the measured-and-unmet one**; the levers that could close it are step budget, resolution and streaming, not more culling
-micro-optimisation. Durations gate nothing (ADR-017), and the counts that do stay in `docs/evidence.json`. The trunk for
+the measured-and-unmet one**; the levers that could close it were then stated as step budget, resolution and
+streaming — **and the section after this one retracts the first of those three.** Durations gate nothing (ADR-017), and the counts that do stay in `docs/evidence.json`. The trunk for
 the unit was verified from CI `39049851798`'s own step lines rather than its badge: `202 tests in 31 suites` on all three
 architectures, the counted-arm rows (`sphere 0 / union 3422 / smooth union 0`, demo step's `the device refused 22237 … on
 2640 of 3072 rays`), docs integrity `OK: no findings`, and the device examples printing `SKIP … no device (NoAdapter)` on
 the two x86-64 runners.
+
+### R1's grid x step frontier landed as a same-session baseline, and it removes the step budget from the lever list (`10659d4`, `6ef57d0`)
+
+`cargo run --release -p gpu --example r1_march_alone` on buildbox, 2026-10-18: **eleven repeats at R1's own
+1920x1080 and two at each of 1280x720, 960x540 and 640x360, on one box with one binary**, the grid coming from the
+new `R1_GRID=WxH`. Every asserted integer held at every grid: bytes back = pixels x 4, **0** bit-differing depths
+between the split legs and the whole path at every cap, and the 2,040-pixel lattice agreeing with `render::march` with
+**0** hit/miss disagreements. Surfaces scale with area as one field should: 80,964 / 35,964 / 20,276 / 9,012.
+
+| grid | pixels | whole frame, cap 1 | cap 8 | cap 64 | read-back at cap 64 |
+|---|---|---|---|---|---|
+| 1920x1080 | 2,073,600 | **15.92 ms** (0.96x budget) | **70.75 ms** (4.24x) | **91.35 ms** (5.48x) | 6.93 ms |
+| 1280x720 | 921,600 | **7.11 ms** (0.43x) | **31.65 ms** (1.90x) | **40.57 ms** (2.43x) | 2.81 ms |
+| 960x540 | 518,400 | **3.11 ms** (0.19x) | **17.78 ms** (1.07x) | **23.01 ms** (1.38x) | 1.56 ms |
+| 640x360 | 230,400 | **1.41 ms** (0.08x) | **7.94 ms** (0.48x) | **10.42 ms** (0.62x) | 0.35 ms |
+
+Medians, ratios against 16.67 ms DERIVED. Repeatability is the reason this is the baseline a change gets priced
+against: eleven runs of 1080p cap 64 span **91.00-91.46 ms (0.5%)** and the two runs at each smaller grid agree within
+0.06 ms, where the laptop's identical code spread 5.4x between runs. Durations gate nothing (ADR-017).
+
+What the table settles:
+
+- **One field evaluation per pixel has a price, and it is flat across a 9x pixel range.** Cap-1 march divided by pixels
+  is 4.49 / 4.57 / 4.65 / 4.78 ns, so the march is throughput-bound rather than dispatch-latency-bound, and a full
+  1080p grid of tree-walks is a stable **9.30 ms** denominator.
+- **The 64-step cap costs about 9.5 walks per pixel, not 64** (DERIVED, 88.20 / 9.30), because both a hit and an
+  escaping miss return early: outside a bounded field the advance roughly doubles `t` per step, so a miss reaches
+  `max_t` long before the cap bites. That is the retraction — cap 8 still costs 4.24x the budget, so lowering the cap
+  is not a lever R1 can take.
+- **Once the depth copy is charged, R1's 1080p envelope affords ~1.04 evaluations per pixel** (16.67 - 7.04 = 9.63 ms
+  against a 9.30 ms walk, DERIVED). Deleting the copy rather than shrinking the march would raise that to 1.79.
+- **The levers left are named by integers, not by hope**: 80,964 of 2,073,600 pixels find a surface, so **96.1% of the
+  grid is marched for nothing** and the camera path does no culling at all (the CPU raster has per-tile enclosure
+  culling); and the interpreter allocates `DEPTH = 32` frames of stack — ~1 KB per invocation, dynamically indexed,
+  so it cannot be register-allocated — for the scene above, which is depth 2.
+- **Resolution scales the frame almost exactly linearly** (91.35 / 4 = 22.8 against 23.01 measured at 540p), so R1 at
+  cap 64 is met at 640x360 and missed at 960x540 by 1.38x. Recorded explicitly: meeting the gate by quartering the
+  grid would ship 230,400 pixels against a gate that names 1080p, which is redefining the gate, not meeting it.
