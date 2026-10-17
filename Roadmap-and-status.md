@@ -2421,3 +2421,25 @@ skip count. `interp.wgsl` has no visit counter and the downlevel four-storage-bu
 in the slot 2 the camera path leaves unbound, so the saving remains priced by the CPU rows (98.1–98.3% of node
 visits avoided where a root bound avoids nothing) rather than by a device number — and R1's 16.67 ms is untouched
 by a change to how many nodes a step evaluates, which stays #63's question on a real GPU.
+
+
+**The arm's first CI reading was red, and the fix is the interesting part (repo `13b9595`, 2026-10-17).** Making
+`upload` build a bound table for every shape put `scene_bounds` on trees it had never been asked about. CI run
+`39022931480` (ARM64 macOS) died with `index out of bounds: the len is 5 but the index is 5` in `cull.rs`'s
+`collect`, reached from `as4_asset_reupload`: a trailing record whose derived second-child index is the array's own
+length. An evaluator only walks records reachable from `ROOT`, so a malformed asset is `validate`'s business — but a
+bound table is built over **every** index before any walk happens, and a refusal structure that panics is worse than
+a refusal. `collect` now bounds an out-of-range child as unbounded-and-unlicensed, and a CPU test pins it on all
+three CI architectures (the example reproduces the panic only on a device runner). The test found its own boundary
+and it stays: walking that fixture with `sdf_eval_bnb` still panics in `lower_bound`, because the contract that
+refuses malformed assets is `validate`, not the hottest branch of a walk that is already invalid.
+
+**And the number doc 04 could not print before:** `boot_scene_on_device` now prices the arm's layer on the demo
+scene's own rays through the evaluator the arm was transcribed from — no third walk of the grammar. Over **3,072
+rays**: **348,953** node entries with the bound table against **391,193** with every skip refused — **42,240
+avoided** — with **0** rays changing hit/miss status and all **11** uploaded rows finite, so the table is not inert
+on this scene. It is an **upper bound** on the device arm's saving, not its measurement: the CPU also skips a smooth
+union's second child (OQ-54) and clamps its bound, and the device arm does neither. A device-side skip count remains
+the missing instrument, for a structural reason — the stage sits at the downlevel four-storage-buffer ceiling, so a
+counter has to displace or reuse a binding, and the camera path's unbound slot 2 is where one would go. Suite size
+**202 tests in 31 suites**; R1's 16.67 ms untouched by a lever that changes how many nodes a step evaluates.
