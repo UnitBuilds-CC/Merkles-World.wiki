@@ -2479,3 +2479,19 @@ checked against `.github/workflows/ci.yml`'s step *names*, not against other doc
 `R2 edit loop on a device`, `R2 ten-minute span`, `R2 span on a device`, lines 290–312), the demo scene is marched and
 asserted ray-for-ray on a runner's adapter (line 324) and the counted arm rides beside it (line 329). R1 now reads
 **measured but unmet** — 16.67 ms needs a GPU no CI runner is — and R4 stays informational by ADR-017.
+
+**The arm was then priced against itself, and the saving did not appear.** `bbc07c3` adds
+`Interpreter::upload_bounds_refused`: the same node records, the same pool layout (four words per node) and the same
+walk, with every bound radius `+inf`, so `second_child_may_skip` can only answer *no* — one tree marched twice,
+differing in exactly one predicate. `arm_skips_on_device` asserts before it reads a duration: the control's own device
+tally is **0** where the armed shape's is **3,422** (otherwise the two timings are one walk measured twice), and all 30
+repeats return **bit-identical depths** (otherwise the bound test is changing the picture, which is what an enclosure
+too small would do). On this bench's **GeForce MX250 [Vulkan, DiscreteGpu]** at 768 rays, median of 30: union armed
+**3.635 ms** against control **3.654** (+0.5%), far union **2.134** against **2.112** (−1.1%), and on the smooth union —
+where the arm never fires, so both numbers are the same walk — the medians differ by **0.044 ms of 3.776, ≈1.2%**, which
+is the instrument's own spread. **At this grid the arm's saving sits inside its noise floor**, the second time an
+asymptotically-obvious GPU saving failed to show up as a number on real hardware (after `r1_device_rays` deleted 66 MB
+of per-frame ray bytes and the frame did not get faster by a resolvable amount). Milliseconds are informational and are
+deliberately not registered in `docs/evidence.json` (ADR-017); the refusal counts are. docs/11's row now carries the
+numbers instead of the argument, and one lesson came out of the gate: an example that compiles and runs under
+`cargo run` was still refused by `local_gate.sh` for a std-vs-core import lint — run the gate, not just the example.
