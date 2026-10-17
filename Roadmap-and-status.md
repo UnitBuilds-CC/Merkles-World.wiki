@@ -2101,6 +2101,9 @@ ray, 0 surfaces found, waits 114-126 ms after 66-74 ms in `write_rays`, i.e. 46-
 CI runner) before any ray marches, which is 3.7-7.6x R1's whole 16.67 ms budget with the march switched off. Four
 levers remain, in the order cheapest to test: derive the rays in the shader, march fewer of them, cap the steps,
 and keep the depths on the device (a shipping frame maps nothing; most of the wait is this probe checking itself).
+*(Superseded 2026-10-17: the first lever was taken and measured, and it bought no resolvable frame time — see the
+device-generated-rays section at the end of this page. The surviving list is march fewer, cap the steps, keep the
+depths on the device, with the last one now the cheapest to write.)*
 
 Milliseconds again did not reproduce and are asserted nowhere (ADR-017; R1 and R4 stay informational): the refill
 delta came out -12.58, +19.81 and +38.30 ms on three runs of identical code. Two instrument lessons are recorded
@@ -2245,3 +2248,55 @@ first plant moved a sphere *out* of frame, so it changed a bound radius instead 
 budget), gate P1.3 still waits on its owner decision ([OQ-49](https://github.com/UnitBuilds-CC/Merkles-World/wiki/Open-questions)),
 and the boot still *prefers* its in-memory compile — the disk path is proven equivalent rather than made the
 default, because making it the default would change the hashed boot output.
+
+## Device-generated rays: the 66 MB was real bytes, and it was not R1's floor (2026-10-17, repo `96b0519`)
+
+`cargo run --release -p gpu --example r1_device_rays` (a CI step) takes the first of the four levers the
+2026-10-16 section listed — *derive the rays in the shader* — and measures what it buys. `interp.wgsl`'s march
+law was lifted into `march_one(index, root, origin, direction, max_t)`, and a second entry point,
+`march_rays_from_camera`, computes each thread's ray from `gl_global_invocation_id` plus a 96-byte
+`CameraUniform`, using `render::raster::ray_for`'s arithmetic in the same operation order with `select` covering
+the zero-length case. The camera is a **uniform** rather than a fifth storage buffer because
+`Limits::downlevel_defaults()` caps a stage at four storage buffers and the interpreter already uses all four.
+`device.rs` grows the host half — `begin_camera_frame` / `write_camera` / `bind_camera` / `march_camera_frame` —
+and that path allocates no ray buffer at all.
+
+One frame, marched twice, depths compared. The asserted integers, on the MX250/Vulkan: **80,964 surfaces on both
+paths, 0 hit/miss differences out of 2,073,600 pixels, worst depth deviation 0.000005**, with the camera path
+anchored ray-for-ray against `render::march` at 64x48 (132 hits both sides, 0 disagreements, deviation 0.000001)
+and **66,355,200 bytes per frame becoming 112**. Three falsifications run inside the same binary: giving the host
+a `half_height` of 0.25 against the device's 0.5 moves 364 pixels, a 3.5-unit camera move changes 1,276 pixels
+while the two paths still agree, and a degenerate all-zero-length-ray camera finds 0 surfaces through the shader's
+`select` arm — so the zeros above are agreement, not an instrument that cannot see a camera.
+
+The duration hypothesis is what died. Three completed runs put the host/camera pair at 893.00/967.56,
+832.59/827.18 and 822.83/799.37 ms: the camera leg is 74 ms *slower* in one run and 5 and 23 ms *faster* in the
+other two, so not even the sign reproduces, while the identical 3,072-ray anchor frame on the same machine timed
+1.95, 1.82, 18.91 and 1.91 ms. Submit-only stayed in the 0.11–0.50 ms band on both paths, which says the dispatch
+was never where the frame went either. Durations are printed and asserted nowhere (ADR-017; R1 and R4 stay
+informational). What this **retracts** is the sentence in the 2026-10-16 section that the per-frame host round
+trip is the fixed term R1's levers cannot touch: `r1_round_trip_split` priced `write_rays` at 66–74 ms of it, and
+deleting that term outright changed nothing this box can resolve. That is not proof of zero gain on a machine
+this noisy — it is proof that the copy was not the floor. What a 1080p frame is made of now: the march's own
+device time and the **8,294,400-byte depth buffer copied back every frame**. A renderer that shaded on the device
+would copy neither, so the next R1 number belongs to doc 04's materials/lighting pipeline, not to fewer ray bytes.
+
+Two limits stated rather than glossed. The host path is **not** retired: `render::raster`'s cull, enclosure bounds
+and per-ray budget charge all need the set of pixels that were thrown away, and a device that derives its own rays
+does not report it — the measured scope is a march whose every pixel is wanted, and the two paths coexist. And
+SPEC-02 holds by construction: the camera block is doc 02's presentation `f32`, nothing hashed reads it, and the
+field is still evaluated by the same `march_one` over the same interpreter the CPU reference agrees with, which is
+what the reference anchor guards.
+
+Harness notes, because both are load-bearing. Two earlier attempts reached no verdict at all: they lost the MX250
+mid-leg to wgpu 27's `Device::poll` **panic** (not an `Err`), so the 1080p leg runs under `catch_unwind` exactly as
+`r1_round_trip_split` does — a payload naming a lost device prints SKIP and keeps the anchor claims printed, any
+other unwind exits 101 rather than dressing a failure as a skip. `wgsl_validates` grows to six guards (the binding
+list is now 0–5, and `camera_bytes_is_the_uniform_layout` pins the host's 96-byte `GpuCamera` packing against
+`struct CameraUniform`'s field order as a text guard, which is how a runner with no adapter still checks the
+layout — no CI runner is a GPU, so the Linux and Windows jobs print `SKIP r1_device_rays: no device (NoAdapter)`).
+The workspace total moves to **200 tests in 31 suites**, and the roadmap's narrated per-crate figures were
+corrected to the measured run (assetc 33, ledger 45, gpu 6) — the drift that row's own sentence warns about.
+
+R1 is still unmet, now for a stated reason: the remaining terms are on-device shading and the depth read-back, and
+neither is a scheduling trick.
