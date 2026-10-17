@@ -2338,14 +2338,17 @@ levers `r1_round_trip_split` listed are now measured and dismissed -
 the ray bytes, the read-back, and the step cap (which does still buy pixels at this grid) - leaving fewer rays per
 frame or a cheaper per-ray law, which belong to the cull, the residency work and OQ-54's licences rather than to a
 scheduling trick. **R1 stays unmet.** No CI runner is a GPU, so the integers are what travels and the clock belongs
-to the box - and CI has now read those integers on a second device. Run `39016251784`: the ARM64 macOS `gates` job
-opens `Apple Paravirtual device [Metal, IntegratedGpu]` and prints the same 132/132/132 anchor hits, **0 of 3,072
-bit-differing depths**, the same **0 / 65,148 / 80,964** cap shape, **8,294,400 bytes** on all three 1080p rows,
-lattice 0 / 33 / 53 with **zero** disagreements, and the same written-but-never-dispatched falsifier at **3,072 hits
-and 2,940 disagreements**. Its own clock puts the read-back at 9.96 ms of a 421.97 ms cap-64 frame - 2.4% against
-the MX250's 0.7-1.4% - so the *ordering* of the two terms, the copy far below the stepping, is not one box's quirk.
-**Those milliseconds are not R1 budget evidence and are not quoted as any:** a paravirtual adapter is the wrong
-instrument for a frame budget, not a slow one, so the 16.67 ms claim above rests on the MX250 rows and on the GTX
-1070 buildbox row this example still owes. Its legs-sum against the whole path is again unstable in both directions
-(67.84 vs 51.11, 324.97 vs 329.66, 443.57 vs 421.97 ms). x86-64 Linux and Windows print
-`SKIP r1_march_alone: no device (NoAdapter)`.
+to the box - and CI has now read those integers on a second device, twice. Runs `39016251784` and `39017300889`:
+the ARM64 macOS `gates` job opens `Apple Paravirtual device [Metal, IntegratedGpu]` and prints the same
+132/132/132 anchor hits, **0 of 3,072 bit-differing depths**, the same **0 / 65,148 / 80,964** cap shape,
+**8,294,400 bytes** on all three 1080p rows, lattice 0 / 33 / 53 with **zero** disagreements, and the same
+written-but-never-dispatched falsifier at **3,072 hits and 2,940 disagreements** - and those integers are
+identical across both runs. Its milliseconds are not: the cap-64 read-back is 9.96 ms of a 421.97 ms frame (2.4%)
+on the first run and **18.98 of 317.09 ms (6.0%)** on the second, against the MX250's 0.7-1.4%, so the *share* is a
+one-reading number on every vendor and only the *ordering* travels - the copy is the smaller leg at caps 8 and 64 on
+all five readings, by 18x and 17x on the second CI run. **No duration above is R1 budget evidence and none is quoted
+as any:** a paravirtual adapter is the wrong instrument for a frame budget, not a slow one, and ADR-017 keeps this
+gate asserting only its integers while it prints ms, so the 16.67 ms claim above rests on the MX250 rows and on the
+GTX 1070 buildbox row this example still owes. Its legs-sum against the whole path is again unstable in both
+directions (67.84 vs 51.11, 324.97 vs 329.66, 443.57 vs 421.97 ms; second run 67.63 vs 44.36, 256.50 vs 240.51,
+333.65 vs 317.09). x86-64 Linux and Windows print `SKIP r1_march_alone: no device (NoAdapter)`.
