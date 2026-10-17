@@ -2521,3 +2521,21 @@ hit/miss disagreements, worst deviation **0.000000**) — though a cap-1 frame f
 markers. Durations are informational and register nothing in `docs/evidence.json` (ADR-017); this is not a CI step and not a
 gate. R1's 16.67 ms stays unmet and further away than ever — a cap-1 1080p frame costs 634 ms here, a factor of 38 — and the
 768-ray paired re-run is recorded as the follow-up it is (task #67).
+
+### The 768-ray null survives its own re-pricing: the arm is grid-dependent, and both ends are measured (`5757b11`)
+
+The unit above left a promise in docs/04 — that `bbc07c3`'s 768-ray null was "owed the paired treatment". The re-price is
+now in `arm_price_at_1080p`: same grid (32x24 = 768 rays), same cap (96), 30 **order-alternating** pairs. The null does not
+just survive the better instrument, it sharpens: paired median **0.005 ms**, MAD 0.073 ms, robust standard error 0.020 ms,
+**0.3 sigma**, **15 of 30** pairs on either side of zero, depths bit-identical over all 30 pairs, 32 surfaces found. A
+five-microsecond gap under an instrument that resolves milliseconds is nothing — so the null was never the pooled
+statistic's fault, and that sentence in the previous unit was wrong and is now retracted in both docs.
+
+What the two grids say together, measured at both ends rather than argued at one: at 768 rays a march is ~3.6 ms of
+dispatch and read-back and the arm's node work sits inside microseconds of that; at 2,073,600 rays the device's own work
+dominates the queue and the same arm is worth tens of milliseconds — this build's 1080p run gives armed **637.144 ms**
+against control **661.430 ms**, paired median **24.113 ms** at 23.5 sigma with 14/15 pairs agreeing, position term
+**−6.909 ms** at 7/15 (that term carries no consistent sign across runs, which is what keeps it out of the arm's column).
+Durations stay informational and unregistered in `docs/evidence.json` (ADR-017); not a CI step, not a gate. R1's 16.67 ms
+remains unmet — a factor of 38 at the cap this laptop's driver survives — and the GTX 1070 `r1_march_alone` row is still
+the only instrument that can settle it.
