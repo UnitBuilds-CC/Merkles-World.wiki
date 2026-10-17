@@ -2668,3 +2668,37 @@ and becomes a row.
   capacity rows, the same 0 / 80,964 surface shape at every capacity, and the anchor's 132/132 with 0 set
   disagreements against `render::march`. Spreads 0.011–0.466 ms. The laptop (RTX 3050) reproduces the *shape* at
   −88% capacity-2 and −0.44% twin agreement, and its magnitudes are quoted nowhere as budget evidence.
+
+### R1's 5.5x closes as one measured 7.651 ms frame, on a capacity the scene derives (`326a06b`, `3ba0bf9`)
+
+`cargo run --release -p gpu --example r1_specialized_frame` on buildbox, 2026-10-18, `NVIDIA GeForce GTX 1070
+[Vulkan, DiscreteGpu]`, R1's own 1920x1080, medians of 7 paired order-alternating rounds. This replaces the ladder's
+`~11.2 ms` **derived** figure with a measured one: `Interpreter::march_camera_variant` dispatches, copies and maps
+the depths inside a single `Instant`, so each row is the interval a caller actually waits.
+
+| capacity | step cap | surfaces | bit diffs vs 32 | ms, one interval | x 16.67 ms |
+|---|---|---|---|---|---|
+| 32 (shipped) | 1 | 0 | 0 | 12.992 | 0.78 |
+| 2 (derived) | 1 | 0 | 0 | 3.979 | 0.24 |
+| 32 | 8 | 65,148 | 0 | 71.180 | 4.27 |
+| 2 | 8 | 65,148 | 0 | 6.611 | 0.40 |
+| 32 | 64 | 80,964 | 0 | 91.871 | **5.51** |
+| 2 | 64 | 80,964 | 0 | **7.651** | **0.46** |
+
+- **The 5.5x is closed on the instrument.** The shipped row reproduces its own baseline (91.871 ms against the
+  91.15–91.35 ms `r1_march_alone` and the ladder carry, 5.51x), and the derived capacity on the same frame in the
+  same sequence is 7.651 ms — −91.67% at cap 64, −90.71% at cap 8, so not a one-cap artifact.
+- **The capacity is counted, not typed.** `render::tree_depth` (a new pub fn over the existing private `depth_of`)
+  returns 2 for the demo's `union(sphere, rounded_box)` and 3 for a nested fixture built to be wrong about, so the
+  rule is asserted both directions on the anchor grid: at capacity == depth the shipped depths reproduce with **0**
+  differing bits over 3,072 pixels, 132 surfaces and 0 hit/miss disagreements against `render::march`; at
+  capacity == depth − 1 both scenes return **0** surfaces.
+- **That refusal is why `const DEPTH = 2` is not a shippable global** — a scene that does not fit the stack renders
+  empty rather than slow, so the lever is per-asset specialization, and `assetc` already computes and writes the
+  depth it would specialize from.
+- **R1 still reads unmet.** The shipped binary compiles `interp.wgsl` at 32 and no boot path puts a frame on a
+  display, so the inside-budget row belongs to this instrument, not to the product. What remains is compiling the
+  interpreter from the loaded asset's declared depth and the windowed half of the Phase 1 exit.
+- **Durations assert nothing (ADR-017).** Asserted: the two depth counts, 0 bit diffs and identical hit counts at
+  every 1080p cap, and 0 surfaces one frame short of capacity. The cap-1 pair is the read-back's floor with the copy
+  *inside* the interval rather than added to it: 12.992 ms vs 3.979 ms for a one-step march. Spreads 2.693–3.794 ms.
