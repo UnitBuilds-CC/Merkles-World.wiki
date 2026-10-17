@@ -2460,3 +2460,22 @@ worst deviation **0.000001**. Docs/11's suite cell was corrected in the same com
 summing to 200 while the gate publishes **202 in 31 suites**, which is the second-copy staleness that row warns
 about, so the count is now read from `tools/check_suite_size.sh`. R1's 16.67 ms is still untouched by any of this: the
 lever changes how many nodes a step evaluates, not how many rays are in flight, and it needs a real GPU to be framed.
+
+**Those two numbers are now drift-guarded, and the run that prints them was read line by line.** `2c07806` registers
+**22,237** and **42,240** as phrase claims in `docs/evidence.json` (`device_arm_skips_on_demo_scene`,
+`cpu_bound_layer_avoided_on_demo_scene`), cited in docs/04 and docs/11, so `tools/check_docs.mjs` fails if either doc
+quietly rewrites one — the same loop that caught the README's old "32 tests". The claims record the docs' spelling; the
+CI line prints the bare integer. Falsified before committing: `22,237 → 22,24x` in docs/04 made the checker name the
+claim and the file, and it passed again on the restored bytes. CI `39025836252` for `c95adb8` was verified from its own
+step lines rather than its badge: the `Bound-skip arm counted on a device` step really runs on the *Apple Paravirtual
+device [Metal, IntegratedGpu]* and prints device refusals **sphere 0 / union 3,422 / smooth union 0 / union far 2,204**
+beside the CPU layer's **0 / 3,422 / 2,172 / 2,204**, the demo step prints the 22,237-on-2,640-of-3,072 row, the anchor
+holds at **605 / 0 / 0.000001**, and the suite agrees at **202 in 31 suites**.
+
+**Three current-state sentences still described measured work as unmeasured, and the front page was the worst of them.**
+`3bff0d8` replaced README's claim that the renderer runs "but no GPU, so R1/R2/R4 stay unmeasured by design" — true in
+October 12, false since `wgpu` merged — and removed R2 from docs/11's two lists of windowed-gate gaps. The correction was
+checked against `.github/workflows/ci.yml`'s step *names*, not against other docs: R2 has four CI steps (`R2 edit loop`,
+`R2 edit loop on a device`, `R2 ten-minute span`, `R2 span on a device`, lines 290–312), the demo scene is marched and
+asserted ray-for-ray on a runner's adapter (line 324) and the counted arm rides beside it (line 329). R1 now reads
+**measured but unmet** — 16.67 ms needs a GPU no CI runner is — and R4 stays informational by ADR-017.
