@@ -2495,3 +2495,29 @@ of per-frame ray bytes and the frame did not get faster by a resolvable amount).
 deliberately not registered in `docs/evidence.json` (ADR-017); the refusal counts are. docs/11's row now carries the
 numbers instead of the argument, and one lesson came out of the gate: an example that compiles and runs under
 `cargo run` was still refused by `local_gate.sh` for a std-vs-core import lint — run the gate, not just the example.
+
+### The arm's saving resolves at R1's grid once the instrument stops averaging away its own bias (`48649f6`)
+
+`bbc07c3` priced the device bound-skip arm against the `upload_bounds_refused` control at 32x24 = 768 rays and called it a
+null — armed 3.635 ms against control 3.654 ms, inside a noise floor of 0.044 ms of 3.776 ms. That null belonged to the
+statistic. `arm_price_at_1080p` runs the identical A/B on **2,073,600** rays on the same GeForce MX250 [Vulkan,
+DiscreteGpu] with a **paired, order-alternating** estimator: armed median **634.158 ms** against control **657.354 ms**, a
+paired median difference of **19.189 ms** (MAD 5.612 ms, robust standard error 2.148 ms, **8.9 sigma**, **14 of 15** pairs
+agreeing on the sign) — a **3.5%** saving, with three runs of the shipped build putting that median between 19.189 and
+24.475 ms.
+
+Three corrections made it admissible. The **path**: `march_uploaded` allocates a fresh 66 MB ray buffer per call at this grid
+and the first version lost the device to `Parent device is lost` on the second repeat, so the pricing runs on
+`begin_frame`/`write_rays`/`march_frame`. The **cap**: the same grid at the historical 64-step cap trips the driver's watchdog
+(lost device, twice, on both paths) while cap 1 completes at ~0.63 s per march with identical buffers — so the loss is work per
+dispatch, not memory, and the price is read where the instrument functions. The **bias**: hand-swapping so the control always
+ran first turned the gap into **−20.103 ms** with only 4/15 pairs agreeing, and the second dispatch of each pair cost ~150 ms
+whichever walk it carried; the shipped instrument alternates and prints the position term (**1.903 ms**, 9/15) separately
+from the arm's. A gap that flips sign with dispatch order and survives alternation is the arm's.
+
+Depths are bit-identical armed-versus-armless across the whole buffer on every pair, the `+inf` control's own device tally
+reads **0** where the armed shape's reads **768** at the probe grid, and 512 sampled rays agree with `render::march` (**0**
+hit/miss disagreements, worst deviation **0.000000**) — though a cap-1 frame finds **0** surfaces, so that anchor compares miss
+markers. Durations are informational and register nothing in `docs/evidence.json` (ADR-017); this is not a CI step and not a
+gate. R1's 16.67 ms stays unmet and further away than ever — a cap-1 1080p frame costs 634 ms here, a factor of 38 — and the
+768-ray paired re-run is recorded as the follow-up it is (task #67).
