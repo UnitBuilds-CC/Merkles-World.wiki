@@ -2395,3 +2395,29 @@ table uploaded once per shape rather than once per frame. Its price is the pool-
 `boot_scene_on_device` asserts: 25 parameters becomes 25 parameters plus 44 table words for the boot's 11 nodes. The
 arm itself is still unwritten - it is the increment where a wrong picture looks correct, so it ships with a device
 anchor or not at all.
+
+
+**The bound-skip arm landed on the device (repo `669cad1`, 2026-10-17).** `interp.wgsl`'s
+`second_child_may_skip` is doc 04 § Culling's bound-per-node-inside-a-step layer running on a GPU: at a plain
+`NODE_UNION`'s unwind — the only sound point, because `value` still holds the left operand there and a discarded
+second child of a `min` is exactly that — the walk reads the second child's row from the tail of `pool` and
+descends only when `length(p - centre) - radius < left`. `device::pool_bytes` writes that tail from
+`render::cull::scene_bounds(tree)` in both upload paths, derived from the same tree the parameters come from, so
+no caller can hand a device a bound table for a different scene than the one it uploaded.
+
+The finding is the clamp. `SceneBounds::lower_bound` ends in `.max(0.0)` — harmless on a licensed row, and wrong
+on `encoded()`'s `+inf` spelling of "not licensed", because `max(-inf, 0) = 0` then satisfies `0 >= left` for
+every point already inside the first child, skipping a subtree nothing bounded. Missing geometry wearing a
+correct picture is the failure mode this project's twin interpreters exist to catch, so the device arm uses the
+bound unclamped, `encoded()`'s doc states that a consumer wanting the clamp must license separately, and the arm
+asks only plain union — the k-aware smooth-union arm (OQ-54) stays CPU-only, so the device skips a *subset* of
+what the CPU may skip.
+
+MX250 anchor (`boot_scene_on_device`), with the arm live inside `eval_from` and therefore inside the 13-kind
+parity path: **452 bytes resident** (176 node records + 100 parameter bytes + 176 table bytes, against 276 before
+the tail), **3,072 rays / 605 surfaces / 0 hit/miss disagreements / worst deviation 0.000001**, reused-frame path
+differing in **0 of 3,072** depth bits, plant still flipping **80** rays. What is *not* claimed: a device-side
+skip count. `interp.wgsl` has no visit counter and the downlevel four-storage-buffer ceiling means one has to live
+in the slot 2 the camera path leaves unbound, so the saving remains priced by the CPU rows (98.1–98.3% of node
+visits avoided where a root bound avoids nothing) rather than by a device number — and R1's 16.67 ms is untouched
+by a change to how many nodes a step evaluates, which stays #63's question on a real GPU.
