@@ -2300,3 +2300,42 @@ corrected to the measured run (assetc 33, ledger 45, gpu 6) — the drift that r
 
 R1 is still unmet, now for a stated reason: the remaining terms are on-device shading and the depth read-back, and
 neither is a scheduling trick.
+
+## The march and the read-back, priced apart: the 8 MB copy is 0.7-1.4% of an R1 frame (2026-10-17, repo `894a6f1`)
+
+`r1_device_rays` (the section above) deleted 66 MB of per-frame ray bytes and measured no resolvable gain, which
+left exactly two terms standing in a 1080p frame: the device's own stepping, and the `pixels x 4` depth buffer
+copied back to the host every frame - **8,294,400 bytes**. `cargo run --release -p gpu --example r1_march_alone`
+(now a CI step) prices them apart with two new `Interpreter` calls, `march_camera_frame_no_readback` (encode,
+dispatch, drain the queue, copy and map nothing) and `read_camera_depths` (copy and map, dispatch nothing), plus
+the whole path, on one camera frame at step caps 1, 8 and 64.
+
+The split is not taken on trust from a driver's word: the two legs rebuild the whole path's depths with **zero
+differing bit patterns out of 2,073,600** at every cap and equal hit counts, and every integer reproduced in three
+runs - **0 / 65,148 / 80,964** surfaces at caps 1 / 8 / 64 (strictly increasing, which is the falsifier for a step
+cap the shader ignores, and the same integers `r1_round_trip_split` measured on host-packed rays, so one frame is
+being described by two harnesses), 8,294,400 bytes per copy, and a 60x34 lattice of pixel *centres* anchored
+against `render::march` with 0 disagreements and worst 0.000001. Falsified twice inside the binary: a frame written
+but never dispatched reads back **3,072 hits and 2,940 disagreements** at the 64x48 anchor where the marched frame
+reads 132 and 0; and, planted by hand, deleting the anchor's dispatch call exits 101 at 3,072 of 3,072
+bit-differing depths.
+
+**The verdict is a second retraction.** The read-back costs **6.64-13.54 ms regardless of cap** (10.21/8.18/11.10,
+then 10.13/9.89/10.43, then 13.54/11.57/6.64) while the march's leg moves from 86-657 ms to 794-871 ms over the same
+rows: against a cap-64 frame the copy is **0.7-1.4%** of it. So the recommendation that R1's next number belong to
+on-device shading - made in docs/04 and in the roadmap's R1 row two hours earlier - deletes 7-14 ms of a 664-894 ms
+frame, and is withdrawn; the superseded sentence is marked rather than deleted. On-device shading is still worth
+building for what doc 04's Materials and VRAM sections describe, and it is not a frame-budget lever.
+
+What the dominant term is: **rays in flight**. Cap 1 - one step per ray, zero surfaces found, no ray bytes uploaded
+and no read-back inside the interval - printed 87.06, 85.66 and 657.13 ms for 2,073,600 rays on the MX250, and all
+nine whole-frame rows across three runs sit between **90.66 and 893.51 ms, 5.4x to 53.6x R1's 16.67 ms**. The first
+two of those three reproduce to 1.6% and the third does not, so no duration is asserted anywhere in this unit
+(ADR-017; R1 and R4 stay informational), including the legs'-sum against the whole-path attribution, which has no
+stable sign either (cap 1: 97.27 vs 90.66, 95.79 vs 91.38 and 670.67 vs 663.76 ms; cap 8: 612.85 vs 610.37, 720.37 vs
+751.13 and 883.22 vs 701.32; cap 64: 797.49 vs 795.55, 798.62 vs 802.01 and 800.17 vs 893.51). Three of the four
+levers `r1_round_trip_split` listed are now measured and dismissed -
+the ray bytes, the read-back, and the step cap (which does still buy pixels at this grid) - leaving fewer rays per
+frame or a cheaper per-ray law, which belong to the cull, the residency work and OQ-54's licences rather than to a
+scheduling trick. **R1 stays unmet.** No CI runner is a GPU: the ARM64 macOS job will report a third vendor's row
+and the Linux and Windows jobs print SKIP, so the integers are what travels and the clock belongs to the box.
