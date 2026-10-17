@@ -2624,3 +2624,47 @@ What the table settles:
 - **Resolution scales the frame almost exactly linearly** (91.35 / 4 = 22.8 against 23.01 measured at 540p), so R1 at
   cap 64 is met at 640x360 and missed at 960x540 by 1.38x. Recorded explicitly: meeting the gate by quartering the
   grid would ship 230,400 pixels against a gate that names 1080p, which is redefining the gate, not meeting it.
+
+
+### The interpreter's per-invocation stack is 93% of the price of a tree walk, measured on R1's own grid (`7c6b1d6`, `8b782ad`)
+
+`cargo run --release -p gpu --example r1_walk_cost_ladder` on buildbox, 2026-10-18, `NVIDIA GeForce GTX 1070
+[Vulkan, DiscreteGpu]`, 1920x1080. `Interpreter::camera_variant(depth)` reads the shipped `interp.wgsl`, refuses
+unless its `const DEPTH: u32 = 32u;` line appears exactly once, substitutes that one literal and compiles a second
+module — same walk, same march law, same bindings. So the interpreter's per-invocation stack stops being an argument
+and becomes a row.
+
+| stack capacity | cap 1 ms / ns per walk | cap 64 ms | vs shipped | surfaces | bit diffs |
+|---|---|---|---|---|---|
+| **32 (shipped)** | 9.273 / 4.472 | **88.264** | — | 80,964 | 0 |
+| 2 | 0.611 / 0.295 | 4.281 | −93.4% / −95.15% | 80,964 | 0 |
+| 4 | 1.668 / 0.805 | 14.794 | −82.0% / −83.2% | 80,964 | 0 |
+| 8 | 3.146 / 1.517 | 28.897 | −66.1% / −67.3% | 80,964 | 0 |
+| 16 | 5.454 / 2.630 | 51.382 | −41.2% / −41.8% | 80,964 | 0 |
+| 32 (twin) | 9.292 / 4.481 | 88.272 | +0.20% / +0.01% | 80,964 | 0 |
+| 64 | 31.541 / 15.211 | 296.335 | +240% / +236% | 80,964 | 0 |
+
+- **The stack, not the arithmetic, is what a walk costs.** 1,024 bytes of dynamically-indexed `var<private>` state
+  for a tree two frames deep: capacity 2 walks 15.2× cheaper. The curve is superlinear in bytes — halving from 32
+  buys 1.7×, from 4 buys 2.7×, doubling to 64 costs 3.4×. The mechanism (registers vs spilled state) is inferred
+  from the shape, not read off a compiler.
+- **`DEPTH = 1` is the falsifier and it breaks the picture**: 0 surfaces and 132 of 3,072 depth bit patterns
+  differing on the 64x48 anchor, where the shipped pipeline finds 132. That is what proves the substituted literal
+  reaches the shader, so the ladder is not one module compiled six times.
+- **R1 is still unmet.** The ~11.2 ms 1080p frame that follows (4.281 ms march + the baseline's 6.93 ms read-back)
+  is DERIVED from two legs measured minutes apart, not a timed frame; and a capacity below a tree's depth renders
+  **empty** rather than slow, which is exactly what the falsifier shows. `const DEPTH = 2` is not shippable. The
+  lever is per-asset specialization of the interpreter module, compiled from the depth `assetc` already declares.
+- **The instrument's own bias, caught by its null control.** Dispatched in a fixed order, the shipped leg read
+  **2× faster than its own `DEPTH = 32` twin** (427 vs 855 ns/pixel on the laptop) because it ran first, coolest.
+  The twin is the same literal through the same substitution path, so it must agree; the timings are now
+  interleaved with the start position rotating per pass, and the twin then reads +0.01% / +0.20%. Any sequence of
+  dispatches that privileges its first element would have been published as an interpreter result.
+- **One edge found, recorded, not fixed:** `eval_from` checks `sp >= DEPTH` before reading a frame, then pushes the
+  child at `sp + 1`, so a refusal writes one element past the array. No ladder row takes that path (every capacity
+  is at or above the depth this tree reaches); only the 3,072-pixel falsifier does. `assetc`'s depth cap makes it
+  unreachable in shipped assets, and fixing it would change the module every other R1 row is priced against.
+- **Durations assert nothing (ADR-017).** The asserted integers are 0 bit diffs over 2,073,600 f32s on all twelve
+  capacity rows, the same 0 / 80,964 surface shape at every capacity, and the anchor's 132/132 with 0 set
+  disagreements against `render::march`. Spreads 0.011–0.466 ms. The laptop (RTX 3050) reproduces the *shape* at
+  −88% capacity-2 and −0.44% twin agreement, and its magnitudes are quoted nowhere as budget evidence.
