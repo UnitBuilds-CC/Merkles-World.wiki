@@ -2352,3 +2352,15 @@ gate asserting only its integers while it prints ms, so the 16.67 ms claim above
 GTX 1070 buildbox row this example still owes. Its legs-sum against the whole path is again unstable in both
 directions (67.84 vs 51.11, 324.97 vs 329.66, 443.57 vs 421.97 ms; second run 67.63 vs 44.36, 256.50 vs 240.51,
 333.65 vs 317.09). x86-64 Linux and Windows print `SKIP r1_march_alone: no device (NoAdapter)`.
+
+**The one lever left, stated as work (repo `0f678f4`, doc 04 § Culling's queue sentence).** That section used to
+conclude that R1's named lever - cull rays, bound hierarchy, fewer rays - attacks "the term that has stopped
+costing", and that the round trip is what has not. Both halves are retired by the two instruments above: a 112-byte
+camera block draws the identical frame, and the copy is the small term. So the bound hierarchy aims at the
+**dominant** term, and the gap is concrete: `interp.wgsl`'s `march_one` has **no skip arm** - every step calls
+`eval_from(root, p)` and walks the whole tree - while the CPU reference prunes through `render::cull`'s
+`SceneBounds` / `may_reach_subtree`, using a host-derived enclosure table and a `respects[node]` gate that declines
+to skip a node the law cannot vouch for (ADR-024, OQ-54). Porting that law needs the table on the device, and
+`interp.wgsl` is already at `Limits::downlevel_defaults()`' four-storage-buffer-per-stage ceiling, so the first
+design question is where the enclosures live - OQ-57's interval-bounds option is the same question from the
+multi-region side.
