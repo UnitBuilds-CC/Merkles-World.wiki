@@ -2381,3 +2381,17 @@ any frame that meets R1, whose nine whole-frame rows on the MX250 - the only adm
 between 90.66 and 893.51 ms, 5.4x to 53.6x the 16.67 ms budget. `crates/engine`'s module doc narrowed its matching
 "no GPU" to the form that is true: no GPU *in this binary*, since `engine` has no `gpu` dependency and the device
 path marches beside the boot, not inside it.
+
+**The carrier is the tail of `pool`, decided by reading the bindings (repo `0732018`).** With a device layout in
+hand (`SceneBounds::encoded`, one `[f32; 4]` row per node, infinite radius meaning "never skip"), the two carriers
+that looked cheap both fail on inspection. Binding 2 is `array<vec4<f32>>` - exactly the row's type - and the camera
+path never binds it, but `march_one` is shared by both entry points and its own comment records that duplicating the
+advance "would have been the cheaper edit and the wrong one", so a second meaning for slot 2 would fork the law this
+file exists to keep single. Growing the header uniform from 16 to 32 bytes moves the 112-byte camera block that
+`r1_device_rays` measures and several rows quote as a result. The pool tail survives: `array<f32>`, already bound at
+slot 1 on both paths, four words per node after the parameters, located by
+`arrayLength(&pool) - 4u * arrayLength(&nodes)` - no new binding, no uniform churn, one copy of the march, and the
+table uploaded once per shape rather than once per frame. Its price is the pool-length contract
+`boot_scene_on_device` asserts: 25 parameters becomes 25 parameters plus 44 table words for the boot's 11 nodes. The
+arm itself is still unwritten - it is the increment where a wrong picture looks correct, so it ships with a device
+anchor or not at all.
