@@ -2538,4 +2538,51 @@ against control **661.430 ms**, paired median **24.113 ms** at 23.5 sigma with 1
 **−6.909 ms** at 7/15 (that term carries no consistent sign across runs, which is what keeps it out of the arm's column).
 Durations stay informational and unregistered in `docs/evidence.json` (ADR-017); not a CI step, not a gate. R1's 16.67 ms
 remains unmet — a factor of 38 at the cap this laptop's driver survives — and the GTX 1070 `r1_march_alone` row is still
-the only instrument that can settle it.
+the only instrument that can settle it. **It has now run, and the paragraph after this one carries its rows.**
+
+### R1's named instrument ran at 1080p on the GTX 1070, and the arm resolves there at the cap the march actually runs at (`4b68606`, `ff8fb26`, `ea1daa4`)
+
+The blocker was the route, not the hardware. buildbox's GPU has been admissible since the 2026-10-14 Nix-toolchain `dlopen`
+fix (doc 04, "Why buildbox reported no adapters at all") and this session reached the box over the LAN, so
+`r1_march_alone` ran there on **`NVIDIA GeForce GTX 1070 [Vulkan, DiscreteGpu]`** on the
+**camera path** — the one that uploads a 112-byte camera block and lets the device generate its own rays, so no 66 MB ray
+buffer crosses the bus. 2026-10-17, 1080p, on `5757b11`:
+
+| cap | surfaces | march | read-back | whole frame | submit |
+|---|---|---|---|---|---|
+| 1 | 0 | 9.33 | 7.41 | **15.17** | 0.09 |
+| 8 | 65,148 | 67.62 | 6.89 | **70.76** | 0.07 |
+| 64 | 80,964 | 88.11 | 6.93 | **91.15** | 0.08 |
+
+Three hypotheses became rows. **The 16.67 ms budget buys one field evaluation per pixel and no more**: cap 1 lands
+*inside* it at 15.17 ms (independently reproducing the 13.46 ms one-evaluation figure from a different date and harness),
+while the 64-step march lands at **5.5× over budget on the very instrument R1 names**. The read-back is near
+cap-independent (6.89–7.41 ms across a 64× step spread) and the submit is 0.07–0.09 ms, so on this path the frame is
+device step work rather than the bus — which inverts the laptop's split, and inverts because the camera path never
+uploads the rays. And the old **551.5 ms 46-pass row was measuring the harness**: the same grid, field and cap cost
+91.15 ms in one dispatch, 6.1× cheaper. Asserted before the durations were read, not printed after them: 0 of 3,072
+anchor depths differ between the split legs and the whole path, 0 bit differences on every 1080p row, and the 2,040-pixel
+lattice agrees with `render::march` at all three caps (0 disagreements, worst deviation 0.000001) — while the
+written-but-never-dispatched frame is falsified at 2,940 disagreements.
+
+**The arm was then priced at the cap the march uses.** Cap 1 had been the shipped default only because this laptop's
+driver watchdog loses the device at 64 steps, so `arm_price_at_1080p` takes `R1_ARM_CAP` (`ff8fb26`) and the 1070 — which
+has no such watchdog — ran the same host-written 2,073,600-ray path at cap 64 (`ea1daa4`): armed median **70.519 ms**
+against the `+inf`-bound control's **73.945 ms**, a paired median of **3.420 ms** with MAD **0.080 ms** (robust standard
+error **0.031 ms**, so **112.0 sigma**) and **14 of 15** repeats slower without the arm, **75,944** surfaces found, depths
+bit-identical on every repeat, 0 hit/miss disagreements against `render::march` at worst deviation 0.000000, and the
+dispatch-position term printed beside it (−3.266 ms at 7/15) rather than merged into it. The same box at cap 1 reads
+**+6.0%** at 7.1 sigma (12.393 against 13.183 ms, 0 surfaces — a cap-1 frame finds none), and the 768-ray null survives a
+**third instrument**: −0.001 ms at −1.5 sigma (9/30) in the cap-64 run, 0.000 ms at 0.6 sigma (17/30) in the cap-1 one.
+
+So the laptop's ~3.5% is a measured **4.6% at the real cap**, and what travels between GPUs is the *share* (3.0–6.0%
+across the three rows) while the milliseconds are the machine's (19–24 ms on the MX250 against 3.4 ms on the 1070). The
+comforting reading is the sigma; the honest reading is the frame: on the admissible instrument the arm lives in a frame
+that costs **70.5 ms against a 16.67 ms budget — a factor of 4** — and its 3.420 ms removes **6.4%** of the 54 ms that
+would have to go (DERIVED from the two medians in the same log). **R1 has therefore left the unmeasured list and joined
+the measured-and-unmet one**; the levers that could close it are step budget, resolution and streaming, not more culling
+micro-optimisation. Durations gate nothing (ADR-017), and the counts that do stay in `docs/evidence.json`. The trunk for
+the unit was verified from CI `39049851798`'s own step lines rather than its badge: `202 tests in 31 suites` on all three
+architectures, the counted-arm rows (`sphere 0 / union 3422 / smooth union 0`, demo step's `the device refused 22237 … on
+2640 of 3072 rays`), docs integrity `OK: no findings`, and the device examples printing `SKIP … no device (NoAdapter)` on
+the two x86-64 runners.

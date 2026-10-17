@@ -23,13 +23,19 @@ written by LLM agents or modders, never modelled or textured.
 > edit read back, and a compiled asset marched — loaded from bytes it made or from a file you point it
 > at, on a CPU. Spike S2 has its first numbers: gate P1.2 met, gate P1.3 not met, and the gap recorded
 > as OQ-49.
-> **194 tests** are green — the same thirty suites on x86-64 Linux, x86-64 Windows and ARM64 macOS in
+> **202 tests** are green — the same thirty-one suites on x86-64 Linux, x86-64 Windows and ARM64 macOS in
 > CI, where `EPOCH_0` still prints
 > byte-identically and one `flatc`-packed asset parses into the same nodes on all three. The repo is
 > licensed **MIT OR Apache-2.0**, and [ADR-026](Decision-log) (`wgpu`), [ADR-028](Decision-log)
 > (BLAKE3-256) and [ADR-030](Decision-log) (the tree shape) are signed off — the decisions that let
 > engine code start, with BLAKE3 the workspace's first external dependency. Still missing from the
-> pitch demo: a *drawn* scene on real hardware — no GPU upload and no frame timing yet, which is OQ-51 (one CC0-1.0 licence inside `wgpu`'s tree, and it cannot be feature-trimmed away), macro simulation, and the frame-0 **visibility** of a committed edit (OQ-47's naming, waiting on OQ-50's voxel-span ruling). Culling is no longer among them: enclosure, per-node bounds, a ray-level descent and tiling are landed and measured; compaction landed as a root-preserving transform (its frequency is the open OQ-49); and a WGSL master interpreter matches the CPU reference within 0.0001 world units wherever a CI runner has a device — **and on `main` since 2026-10-13** — OQ-51 was decided, `hexf-parse`'s CC0-1.0 allowed with its reason in the file and `paste` waived by the advisory id cargo-deny printed (RUSTSEC-2024-0436); what R1 still waits on is hardware, not a licence. Still missing, and unchanged:
+> pitch demo: a *shown* scene — there is no window, so the boot's frame is drawn on a CPU and marched on a device and the two
+> are asserted against each other and displayed on neither; what is missing is a windowing/surface dependency and its
+> licence, not an upload path — macro simulation, and the frame-0 **visibility** of a committed edit (OQ-47's naming;
+> OQ-50's half-open span
+> is ruled and P1.7's placement leg measures to the millimetre; the on-screen half is the missing window). Culling is no longer among them: enclosure, per-node bounds, a ray-level descent and tiling are landed and measured; compaction landed as a root-preserving transform (its frequency is the open OQ-49); and a WGSL master interpreter matches the CPU reference within 0.0001 world units wherever a CI runner has a device — **and on `main` since 2026-10-13** — OQ-51 was decided, `hexf-parse`'s CC0-1.0 allowed with its reason in the file and `paste` waived by the advisory id cargo-deny printed (RUSTSEC-2024-0436); what R1 waited on was hardware, and the hardware has since reported: on buildbox's GTX 1070 a
+64-step 1080p march costs 91.15 ms against the 16.67 ms budget and one field evaluation per pixel costs 15.17 ms inside
+it, so R1 is measured-and-unmet rather than unmeasured. Still missing, and unchanged:
 > gate P1.5's four **devices** — the N2600, the RTX 3060 box, the Linux-Mesa machine, and a real browser on an M1: **0 of 4 named targets have reported**, a count that comes out of `docs/evidence.json`'s `gate_p1_5_targets` register and is checked against this sentence by `tools/check_docs.mjs`, so the gate's public state is data rather than memory. Running the roots *inside* a WASM engine
 > turned out not to need the export-lint decision after all: the engine builds for `wasm32-wasip1` on
 > every CI architecture, runs under a WASI host, and prints roots identical to that runner's own native
