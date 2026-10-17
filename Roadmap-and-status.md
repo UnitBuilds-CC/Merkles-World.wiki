@@ -2363,4 +2363,8 @@ camera block draws the identical frame, and the copy is the small term. So the b
 to skip a node the law cannot vouch for (ADR-024, OQ-54). Porting that law needs the table on the device, and
 `interp.wgsl` is already at `Limits::downlevel_defaults()`' four-storage-buffer-per-stage ceiling, so the first
 design question is where the enclosures live - OQ-57's interval-bounds option is the same question from the
-multi-region side.
+multi-region side. **Which layer to port is answered by measurement, not taste:** the cull table prices a single
+bound per ray at 99.9% of rays proved empty on a compact scene and exactly **0.0%** once the spheres spread along a
+line (the enclosure grows to r 19.0 / 76.6 and contains the frustum), while a bound per node *inside a step* avoids
+98.1-98.3% of node visits on those same zero-saving rows. The cheap carrier - one `vec4` in the header uniform, or
+the camera path's absent slot 2 - buys only the fragile layer, so the port aims at the third.
