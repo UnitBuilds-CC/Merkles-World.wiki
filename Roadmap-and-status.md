@@ -2443,3 +2443,20 @@ union's second child (OQ-54) and clamps its bound, and the device arm does neith
 the missing instrument, for a structural reason — the stage sits at the downlevel four-storage-buffer ceiling, so a
 counter has to displace or reuse a binding, and the camera path's unbound slot 2 is where one would go. Suite size
 **202 tests in 31 suites**; R1's 16.67 ms untouched by a lever that changes how many nodes a step evaluates.
+
+**Superseded the same day: the device-side count landed, and the demo scene has its own number.**
+`march_rays_counted` appends one word per ray, fed by a module-scope `var<private>` tally that is zero-initialised per
+workgroup *item* — no fifth storage buffer and no atomic, and the frame path's one-word-per-ray layout and AS4's buffer
+clause untouched. `arm_skips_on_device` (now an informational CI step, beside the demo-scene one) prices it on a
+GeForce MX250 over 768 rays: **3,422** refusals where the CPU layer avoids **3,422** node entries on a plain union —
+equal, so on a blendless scene leaving the bound unclamped costs nothing — **2,204** on both sides for a far/small
+pair, **0** on both for a single sphere (the falsification: a counter wired to descents or steps cannot read zero
+there), and **0** on the device against **2,172** avoided on the CPU for a smooth union, which measures OQ-54's
+refusal instead of asserting it. `boot_scene_on_device` then marched the demo scene's own **3,072** rays through the
+same path: **22,237 refusals on 2,640 rays against the CPU layer's 42,240** — a little over half, and the gap is
+exactly the smooth unions and the clamped bounds the CPU takes and this arm refuses. Its depths are bit-identical to
+the untallied march's over all 3,072 rays and the anchor is unmoved: **605** surfaces, **0** hit/miss disagreements,
+worst deviation **0.000001**. Docs/11's suite cell was corrected in the same commit — it carried a per-suite breakdown
+summing to 200 while the gate publishes **202 in 31 suites**, which is the second-copy staleness that row warns
+about, so the count is now read from `tools/check_suite_size.sh`. R1's 16.67 ms is still untouched by any of this: the
+lever changes how many nodes a step evaluates, not how many rays are in flight, and it needs a real GPU to be framed.
