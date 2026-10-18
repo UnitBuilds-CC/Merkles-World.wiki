@@ -2702,3 +2702,35 @@ the depths inside a single `Instant`, so each row is the interval a caller actua
 - **Durations assert nothing (ADR-017).** Asserted: the two depth counts, 0 bit diffs and identical hit counts at
   every 1080p cap, and 0 surfaces one frame short of capacity. The cap-1 pair is the read-back's floor with the copy
   *inside* the interval rather than added to it: 12.992 ms vs 3.979 ms for a one-step march. Spreads 2.693–3.794 ms.
+
+### Corrected against the demo's own content: 9.76x shipped, 2.97x at the depth its asset declares (`138712d`, `b238128`)
+
+The section above prices a depth-2 fixture. The scene the pitch demo shows is the boot's RON, compiled by `assetc`
+into 11 records / 25 parameters and **declared at depth 4**, marched by the boot's own camera (`[0.0, 0.6, -4.0]`,
+-0.1 y tilt), `max_t` 40, surface 1e-3 and **96 steps**. Same adapter, same grid, same run, same one-interval form:
+
+| content | capacity | step cap | surfaces | bit diffs | ms, one interval | x 16.67 ms |
+|---|---|---|---|---|---|---|
+| fixture, depth 2 | 32 (shipped) | 64 | 80,964 | 0 | 91.688 | 5.50 |
+| fixture, depth 2 | 2 | 64 | 80,964 | 0 | 7.548 | 0.45 |
+| demo asset, depth 4 | 32 | 96 | 303,427 | 0 | 162.668 | **9.76** |
+| demo asset, depth 4 | 4 | 96 | 303,427 | 0 | **49.424** | **2.97** |
+| demo asset, depth 4 | 32 | 8 | 207,743 | 0 | 108.604 | 6.52 |
+| demo asset, depth 4 | 4 | 8 | 207,743 | 0 | 36.184 | 2.17 |
+
+- **The correction is the finding.** The fixture under-priced the real frame by 1.8x, so quoting its 0.45x at the
+  demo's content would have been the same class of mistake this repo already retracted twice. On the product's own
+  scene the specialization buys 69.6% of the frame and leaves **2.97x** — R1 stays unmet, and the number to close is
+  now the demo's rather than an instrument's convenience.
+- **The step budget is measured out as a lever, not a saving.** 96 steps → 8 removes 95,684 of 303,427 surfaces
+  (31.5% of the picture, and what goes is the far field) while still costing 2.17x budget. The remaining ~3x is the
+  device-side enclosure/tile cull over the 85.4% of R1's grid that finds no surface.
+- **Two independent depth counts assert equal**: the envelope's declared 4 and `render::tree_depth`'s walk over the
+  loaded records; at capacity 4 the 1080p depths are bit-identical to capacity 32's, and the 64x48 anchor finds 605
+  surfaces in the reference march, the shipped pipeline and the specialized one, with 0 hit/miss disagreements and
+  worst deviation 0.000002.
+- **Still not the binary's row**: `Interpreter::open` compiles `interp.wgsl` at `const DEPTH = 32u`; the capacity-4
+  column runs through the substitution instrument, so the shipped process has yet to read the depth out of the
+  envelope it already loads.
+- Durations assert nothing (ADR-017); spreads 0.195–4.149 ms. Both new examples are CI steps as of `048cd06`, and
+  this laptop's D3D12 backend reproduces the shape at 320x240 and 400x300 (24–25% of the shipped interval).
