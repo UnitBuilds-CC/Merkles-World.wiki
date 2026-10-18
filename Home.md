@@ -35,10 +35,14 @@ written by LLM agents or modders, never modelled or textured.
 > 60 frames, one bind for all of them, no depth byte crossing the bus, and the last frame verified
 > ray-for-ray against `render::march` (33,769 surfaces of 230,400, worst deviation 0.001000). So what is
 > missing is no longer a windowing/surface dependency or its licence — that is `winit`, a dev-dependency,
-> cleared by the owner under MIT OR Apache-2.0 — it is a frame inside 16.67 ms; macro simulation, and the
+> cleared by the owner under MIT OR Apache-2.0, and pinned with `default-features = false, features =
+> ["rwh_06", "x11"]` because its defaults pull the Wayland CSD stack down to `ttf-parser`, which carries
+> RUSTSEC-2026-0192 with **no safe upgrade available** — `x11` is then not a preference but the price of
+> that removal: with the defaults off and no Linux backend, winit's library refuses to compile at all — it is a frame inside 16.67 ms; macro simulation, and the
 > frame-0 **visibility** of a committed edit (OQ-47's naming;
 > OQ-50's half-open span
-> is ruled and P1.7's placement leg measures to the millimetre; the on-screen half is the missing window). Culling is no longer among them: enclosure, per-node bounds, a ray-level descent and tiling are landed and measured; compaction landed as a root-preserving transform (its frequency is the open OQ-49); and a WGSL master interpreter matches the CPU reference within 0.0001 world units wherever a CI runner has a device — **and on `main` since 2026-10-13** — OQ-51 was decided, `hexf-parse`'s CC0-1.0 allowed with its reason in the file and `paste` waived by the advisory id cargo-deny printed (RUSTSEC-2024-0436); what R1 waited on was hardware, and the hardware has since reported: on buildbox's GTX 1070 a
+> is ruled and P1.7's placement leg measures to the millimetre; the on-screen half is a frame that meets its
+> budget, not a window). Culling is no longer among them: enclosure, per-node bounds, a ray-level descent and tiling are landed and measured; compaction landed as a root-preserving transform (its frequency is the open OQ-49); and a WGSL master interpreter matches the CPU reference within 0.0001 world units wherever a CI runner has a device — **and on `main` since 2026-10-13** — OQ-51 was decided, `hexf-parse`'s CC0-1.0 allowed with its reason in the file and `paste` waived by the advisory id cargo-deny printed (RUSTSEC-2024-0436); what R1 waited on was hardware, and the hardware has since reported: on buildbox's GTX 1070 a
 64-step 1080p march costs 91.15 ms against the 16.67 ms budget and one field evaluation per pixel costs 15.17 ms inside
 it, so R1 is measured-and-unmet rather than unmeasured. Still missing, and unchanged:
 > gate P1.5's four **devices** — the N2600, the RTX 3060 box, the Linux-Mesa machine, and a real browser on an M1: **0 of 4 named targets have reported**, a count that comes out of `docs/evidence.json`'s `gate_p1_5_targets` register and is checked against this sentence by `tools/check_docs.mjs`, so the gate's public state is data rather than memory. Running the roots *inside* a WASM engine
