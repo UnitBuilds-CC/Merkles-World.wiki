@@ -2734,3 +2734,49 @@ into 11 records / 25 parameters and **declared at depth 4**, marched by the boot
   envelope it already loads.
 - Durations assert nothing (ADR-017); spreads 0.195–4.149 ms. Both new examples are CI steps as of `048cd06`, and
   this laptop's D3D12 backend reproduces the shape at 320x240 and 400x300 (24–25% of the shipped interval).
+
+### A camera pipeline only has the bind groups its entry point derives (`47d0896`)
+
+`wgpu` derives a `layout: None` pipeline's bind group layouts from the resources **the entry point it was compiled
+for** references. That makes a group's existence a property of the shader, and the camera path had been assuming the
+module: the temporal-cache port (`a19c81c`, 2026-10-18 23:29) made `bind_camera_on` build six cache buffers and ask
+`get_bind_group_layout(1)` for **every** camera pipeline, while `march_rays_from_camera` — the entry the shipped
+camera path and every `camera_variant(depth)` row compiles — names no `@group(1)` binding at all. Only
+`march_rays_from_camera_culled` does.
+
+The symptom was a device-side `Validation Error: Invalid group index 1`, and it took a day and a half to surface
+because of where the legs sit:
+
+| instrument | what it had been doing since the cache port |
+|---|---|
+| `r1_walk_cost_ladder` | panicked after its anchor block, so CI's `R1 stack-capacity cost ladder` step died on the only runner that gets an adapter (Linux and Windows print `SKIP … NoAdapter`) |
+| `r1_specialized_frame` | never reached its rows — its step sits *after* the ladder, so GitHub skipped it once the ladder failed |
+| `demo_window` | Phase 1's windowed exit clause could not open: it compiles the frame at the asset's declared depth |
+
+The published ladder and specialization numbers above stay intact: both were measured on buildbox's GTX 1070 at
+00:58 and 01:14 on 2026-10-18, roughly 23 hours before the commit that broke the instrument, and nothing re-measured
+in between could have produced them.
+
+**The fix asks the shader instead of assuming it.** `naga_validate::temporal_cache_owner` returns the single
+`@compute` entry whose body references a `@group(1)` global, `None` if nothing does, and an `Err` if the references
+sit in a non-entry function or split across two entries — because attributing a layout to an entry point then needs
+the call graph, and a guess would put the same wrong group count back onto a pipeline. Each camera variant records
+the answer when it is compiled, and `bind_camera_on` builds the cache group only where it is owned. Three rows in
+`crates/gpu/tests/wgsl_validates.rs` hold it, needing no GPU, and both halves were falsified by sabotage
+(disabling the `@compute` detection and disabling the non-entry refusal each fail a named test).
+
+**Verified on a device** (GeForce MX250 [Vulkan, DiscreteGpu], release). The panic is backend-independent — it
+reproduced on Vulkan with the same message the macOS runner reported on Metal — and after the fix all three
+instruments reach their own assertions: the ladder's `DEPTH = 1` falsifier finds 0 surfaces with 132 of 3,072 bit
+patterns differing and its 14 capacity rows show **0 bit diffs vs shipped**; the specialization frame reproduces the
+shipped frame at capacity 4 with 0 bit diffs at caps 8 and 96; `demo_window` draws 3 frames marched at DEPTH 4 with
+0 depths differing in any bit over 76,800 rays. Durations from those runs are quoted nowhere — the MX250 is not
+R1's named instrument (ADR-017) — so what lands here is that the instruments work again and the next buildbox
+session can re-run them on the gate's own hardware.
+
+**One defect found and left standing:** `Bind::invalidate_region` panics on a region whose row segment fits inside
+one 32-pixel word and is aligned at neither end (its `middle_start` lands one above its `middle_end`), and it builds
+the whole mask from an all-`0xFFFFFFFF` baseline before setting the region's bits, so an invalidation marks the
+entire frame dirty rather than the region. `examples/r1_invalidation_correctness_test` is not a CI step, so neither
+symptom gates trunk today; both need fixing before the temporal cache reaches the render loop, and the cache's
+device claims stay unmeasured until they do.
