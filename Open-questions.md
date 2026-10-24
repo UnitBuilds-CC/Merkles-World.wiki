@@ -481,7 +481,12 @@ evaluated at `R⁻¹·(p − t)/s`. Four reasons it is the shape to approve, and
 - **The depth cap arrives in the same decision.** `MAX_TREE_DEPTH = 16` is documented as a draft number awaiting
   spike S1; the shipped pig sits at **depth 14**, and a hip→thigh→shank→hoof chain of wrappers spends four more
   levels on one leg. The law to derive the cap from is measured: `steps × nodes`, ~1.6 ns per extra node per
-  step, with the step count barely moving as the tree grows.
+  step, with the step count barely moving as the tree grows. **The cap has a second cost, measured on
+  2026-10-24: it bounds what the editor may do, not only what an author may write.** The pig's sixth authoring
+  pass wanted one more sphere in the head and could not have it — at depth 15 `graft_part` refuses the shipped
+  file, because re-parenting adds two levels of wrapper on top of the deepest authored route. The pass paid for
+  the sphere out of the ear instead, so the file stays at 74 nodes and depth 14. The real headroom is
+  `16 − (authored depth) − 2`, which at today's pig is zero.
 - **A gap this draft surfaced:** a **rotated `RoundedBox` is not expressible at all** today. The pig's
   fifth-pass ear needed an oriented flat thing and got it by intersecting two oblique planes.
 
