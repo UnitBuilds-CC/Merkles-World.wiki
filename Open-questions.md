@@ -177,7 +177,9 @@ layout, corruption, multi-world — where engines die in production), OQ-16 (phy
 entities, LOD physics), OQ-19 (how players *learn* circuits that don't behave like redstone),
 OQ-20 (per-module limits and fuel metering), OQ-21 (prompt-to-mod moderation and model choice),
 OQ-25 (audio tracing cost per voice), OQ-32 (mod unload semantics and state cleanup),
-OQ-33 (mod version migration windows).
+OQ-33 (mod version migration windows),
+OQ-55 (**drafted 2026-10-24** — can the grammar place a part at all? see the section at the foot of
+this page).
 
 ### Process & tooling
 
@@ -420,3 +422,60 @@ arithmetic.
 The instrument names no winner: the ruling is the Architect's, and it binds doc 07's collision and any future
 base terrain as much as the renderer. It runs as a CI informational step — verified from the runner's log, not
 the badge — so the quoted numbers cannot rot.
+
+## OQ-55 — drafted wording, for one approval rather than another round of writing (2026-10-24)
+
+**PENDING. The authoritative draft is
+[`docs/13-risks-open-questions.md` § OQ-55's proposed wording](https://github.com/UnitBuilds-CC/Merkles-World/blob/main/docs/13-risks-open-questions.md);
+this section is the summary. Landing it is an AGENTS.md §2 contract edit — migration note, ADR, and the version
+question answered explicitly — and the choice is the owner's.**
+
+The row used to be framed as authoring ergonomics ("none of the grammar's kinds can say *this subtree, over
+there*") against a host-side alternative. Reading it beside **doc 07 § Animation** narrows the framing: that
+section rejects bone rigs and skinned meshes (ADR-011) and chooses to deform the *space* a part is evaluated
+in — `SDF(T(p, t), t)`, with the WASM logic module writing limb phase and gait frequency into uniforms — and
+the grammar cannot express a per-part warp. `Twist` and `Bend` are unary and both act about the origin; the
+only transform in the project is `EntityDef.position/rotation/scale`, applied host-side **to the ray** by
+`editor::gpu_renderer::Placement`, once per *entity*. Even that is not threaded through the engine:
+`entity::manager::Entity::compute_world_bounds` reads the position and its own comment defers rotation and
+scale. So option (b) is not a neutral "composition stays host-side" — it is an amendment to doc 07, and
+locomotion becomes whole-entity motion plus a tree rebuild per pose, which is what the AS4 re-upload path
+already measures (600 edits, one rebuild each).
+
+The drafted addition: `NODE_PLACE = 21`, arity 1, parameter run `[tx, ty, tz, qx, qy, qz, qw, s]`, the child
+evaluated at `R⁻¹·(p − t)/s`. Four reasons it is the shape to approve, and three costs:
+
+- **The record layout is unchanged.** The child stays at `index + 1` and word 3's reserved high half stays
+  reserved, so `NODE_STRIDE_BYTES` is still 16, no asset is reinterpreted, and an interpreter without the arm
+  *refuses* the tree rather than misreading it — which is what `arity_of`'s `usize::MAX` default is for.
+  `GRAMMAR_VERSION` therefore stays 1, and the ADR should say so rather than leave it to the next reader.
+- **The law is already written and already tested.** `Placement::to_shape`/`to_world` is an exact round trip, its
+  quaternion order is pinned, and a non-unit quaternion or zero scale is refused by the same
+  `assetc::compile_entity` the compiler uses.
+- **It is the only unary arm `cull.rs` can bound *exactly*.** Centre `R·c + t`, radius `s·r`, `respects`
+  inherited from the child. `Twist`/`Bend`/`Noise` are `Unbounded, false` (cull.rs:187), so this arm *adds*
+  pruning to ADR-024's descent rather than costing it.
+- **It is transcendental-free, so bitwise twin agreement is the expected result** — the company of twelve of
+  thirteen arms, not of `Twist`, which deviates by ~1e-6 because it calls `sin`/`cos`. Pose parameters are
+  presentation floats and no root sees them.
+- **The cost, and the mitigation.** A baked centre is free at evaluation time; a placement costs three subtracts
+  and ~a dozen multiplies on every step that reaches it, plus a node per part. So `assetc` must **fold a static
+  placement into its child where the child can absorb it** — exactly for a `Sphere`, never for a rotated
+  `RoundedBox`, which is axis-aligned by definition and has no rotation to receive. AS5 then budgets the folded
+  tree, so unanimated content compiles to what it compiles today and only animated parts pay.
+- **The depth cap arrives in the same decision.** `MAX_TREE_DEPTH = 16` is documented as a draft number awaiting
+  spike S1; the shipped pig sits at **depth 14**, and a hip→thigh→shank→hoof chain of wrappers spends four more
+  levels on one leg. The law to derive the cap from is measured: `steps × nodes`, ~1.6 ns per extra node per
+  step, with the step count barely moving as the tree grows.
+- **A gap this draft surfaced:** a **rotated `RoundedBox` is not expressible at all** today. The pig's
+  fifth-pass ear needed an oriented flat thing and got it by intersecting two oblique planes.
+
+Staged second: a part table plus `NODE_INSTANCE` naming a subtree. Four legs become one authored column and the
+pig's 74 nodes fall toward 30, and the instance's target would fit word 3's reserved high half without moving
+the stride — but it decides what an *asset* may contain (doc 09's pack/asset-graph question arriving early) and
+turns the flat pre-order walk's `index + subtree_len` sibling law into a *shared* subtree, which every
+enclosure derivation, the device's bound arm and `assetc::order` then have to answer for.
+
+What is asked for is one decision and one number: **(a)** the placement node, with folding, the bound rule and a
+re-derived cap; **(b)** the instance node, accepted as arriving with the asset-graph conversation; or **(c)**
+nothing, in which case doc 07 § Animation gets amended to say per-part warps are not expressible.
