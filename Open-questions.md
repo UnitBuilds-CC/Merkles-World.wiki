@@ -442,6 +442,21 @@ scale. So option (b) is not a neutral "composition stays host-side" — it is an
 locomotion becomes whole-entity motion plus a tree rebuild per pose, which is what the AS4 re-upload path
 already measures (600 edits, one rebuild each).
 
+**Updated the same day, after the fact: the animation half of that framing is now too strong.** A *rigid*
+walking animal needed no new kind. `crates/entity/src/rig.rs` poses a limb by rewriting the parameters of the
+primitives riding it — a sphere's centre is three `f32`s, so a hinge is arithmetic on the pool, and the sole
+plane that flattens a hoof travels as a rotated normal plus a re-solved `d` — and
+`crates/editor/examples/render_gait.rs` marches eight frames of one stride off a single compile, printing
+`74 nodes` at every phase, because record count, tree shape and march budget are unchanged by a pose. So
+option (c) is no longer "locomotion is whole-entity motion plus a rebuild per pose"; it is whole-entity motion
+plus a **parameter patch** per pose, which costs the march nothing. What the node is still for narrows to
+three named things: a per-part *warp* (a breathing belly, a floppy ear — `rig` poses rigid parts and leaves the
+surface between them alone); turning a primitive that stores no orientation, i.e. any `RoundedBox`; and an
+independent phase per side, since the authored leg column is `Mirror`-reflected about X and an X-parallel hinge
+moves nothing in X, so a pair swings as one — a pace, not a trot, and a diagonal gait needs both sides authored.
+None of that touches the row's own streaming motivation: a placed region still costs a field evaluation per
+region per march step, and that is what the `Placement` arm is primarily for.
+
 The drafted addition: `NODE_PLACE = 21`, arity 1, parameter run `[tx, ty, tz, qx, qy, qz, qw, s]`, the child
 evaluated at `R⁻¹·(p − t)/s`. Four reasons it is the shape to approve, and three costs:
 
