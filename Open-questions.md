@@ -45,7 +45,14 @@ role is settled by [ADR-028](Decision-log)'s sign-off, its terrain-continuity ro
   cost, the "zero heavy lifting" claim, and the cheat model.
 - **OQ-04 — What do you actually *do* in the game?** The design is an engine; no gameplay loop exists.
 - **OQ-10 — Lighting model.** Shadows, GI/AO, sky, day-night: the source conversation never covered
-  it, and nothing can be authored until shading is defined.
+  it, and nothing can be authored until shading is defined. **Costed before it is answered
+  (2026-10-24, docs/04 § What each shading term costs):** on the GTX 1070's published rows, a
+  six-walk normal is 2.2 ms and three analytic AO taps 1.1 ms at the demo frame's 3.90% hit share —
+  both inside the provisional 4 ms shading allocation — while one shadow *march* per lit pixel is
+  3.4 ms, and the same `steps × nodes` law scales every row by the tree's node count, so on a
+  74-node authored pig the shading budget is really a node-count budget. Also recorded there: the
+  authoring instrument has been shading with a camera-carried key light all along, which is a tool
+  choice and not this question's answer. The art direction is still owed.
 
 ### Architecture & simulation
 
